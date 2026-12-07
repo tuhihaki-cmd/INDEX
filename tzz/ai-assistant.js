@@ -1,10 +1,11 @@
 /**
- * MODULE TRỢ LÝ AI NỘI BỘ - QUIZMASTER VN (100% FREE, KHÔNG BẮT BUỘC API KEY)
+ * MODULE TRỢ LÝ AI NỘI BỘ - QUIZMASTER VN (PRO FREE)
  * Chức năng:
- * 1. Tra cứu câu hỏi thông minh (Ranking từ khóa)
- * 2. Phân tích điểm yếu từ lịch sử làm bài
- * 3. Đố vui phản xạ (Hỗ trợ lọc theo môn + tính chuỗi Streak)
- * 4. Thống kê kho đề & Rà soát file trước khi nhập đề cho Admin (tuhihaki)
+ * 1. Đọc file Word (.docx) & PDF (.pdf) -> Tự động biên soạn & xuất file đề trắc nghiệm chuẩn A-D (*)
+ * 2. Tra cứu câu hỏi thông minh (Ranking từ khóa)
+ * 3. Phân tích điểm yếu từ lịch sử làm bài
+ * 4. Đố vui phản xạ (Hỗ trợ lọc theo môn + tính chuỗi Streak)
+ * 5. Rà soát file đề & Kiểm tra kho đề cho Admin (tuhihaki)
  */
 
 export function initAIAssistant(app) {
@@ -15,8 +16,52 @@ export function initAIAssistant(app) {
         activeQuiz: null,
         quizCounter: 0,
         streak: 0,
-        lastAuditReport: null
+        lastAuditReport: null,
+        lastGeneratedExam: '',
+        lastGeneratedFileName: 'de-trac-nghiem-ai.txt'
     };
+
+    // Hàm nạp động thư viện đọc DOCX (Mammoth) & PDF (PDF.js) từ CDN khi cần
+    function loadScriptOnce(src) {
+        return new Promise((resolve, reject) => {
+            if (document.querySelector(`script[src="${src}"]`)) return resolve();
+            const s = document.createElement('script');
+            s.src = src;
+            s.onload = resolve;
+            s.onerror = () => reject(new Error(`Không tải được thư viện: ${src}`));
+            document.head.appendChild(s);
+        });
+    }
+
+    async function extractTextFromDocxOrPdf(file) {
+        const lowerName = file.name.toLowerCase();
+        const arrayBuffer = await file.arrayBuffer();
+
+        if (lowerName.endsWith('.docx')) {
+            await loadScriptOnce('https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.8.0/mammoth.browser.min.js');
+            const result = await window.mammoth.extractRawText({ arrayBuffer });
+            return (result.value || '').trim();
+        }
+
+        if (lowerName.endsWith('.pdf')) {
+            const pdfjsUrl = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+            await loadScriptOnce(pdfjsUrl);
+            window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+            const pdf = await window.pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+            let fullText = '';
+            const maxPages = Math.min(pdf.numPages, 40); // Giới hạn 40 trang đầu để tránh tràn bộ nhớ
+            for (let p = 1; p <= maxPages; p++) {
+                const page = await pdf.getPage(p);
+                const content = await page.getTextContent();
+                const pageStr = content.items.map(item => item.str).join(' ');
+                fullText += `\n--- Trang ${p} ---\n` + pageStr;
+            }
+            return fullText.trim();
+        }
+
+        // Hỗ trợ thêm file .txt / .html nếu người dùng chọn nhầm
+        return await file.text();
+    }
 
     // Tạo giao diện Widget nổi ở góc dưới bên phải
     const root = document.createElement('div');
@@ -45,7 +90,7 @@ export function initAIAssistant(app) {
                             <span>Trợ lý AI QuizMaster</span>
                             <span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold bg-emerald-400/25 text-emerald-100 uppercase">Pro Free</span>
                         </div>
-                        <p class="text-[11px] text-indigo-100">Tra cứu • Ôn tập • Rà soát file đề</p>
+                        <p class="text-[11px] text-indigo-100">Tạo đề Word/PDF • Rà soát file • Ôn tập</p>
                     </div>
                 </div>
                 <div class="flex items-center gap-1">
@@ -61,11 +106,15 @@ export function initAIAssistant(app) {
             <!-- Danh sách tin nhắn -->
             <div id="qm-ai-messages" class="flex-1 overflow-y-auto p-3.5 space-y-3 bg-slate-50/70 dark:bg-slate-950/50 text-xs sm:text-[13px]"></div>
 
-            <!-- Input file ẩn dành cho Admin rà soát đề -->
+            <!-- Input file ẩn: 1 cho tạo đề từ Word/PDF, 1 cho rà soát file đề -->
+            <input type="file" id="qm-ai-doc-to-exam-input" accept=".docx,.pdf,.txt" class="hidden">
             <input type="file" id="qm-ai-file-input" accept=".txt,.json,.csv,.html,.htm" class="hidden">
 
             <!-- Thanh nút bấm nhanh (Quick Actions) -->
             <div id="qm-ai-quick-bar" class="px-3 py-2 border-t border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center gap-1.5 overflow-x-auto shrink-0">
+                <button type="button" data-ai-cmd="doc-to-exam" class="shrink-0 px-2.5 py-1.5 rounded-xl bg-violet-50 hover:bg-violet-100 dark:bg-violet-950/60 dark:hover:bg-violet-900/70 text-violet-700 dark:text-violet-300 font-semibold text-[11px] flex items-center gap-1 transition-colors">
+                    <i class="fa-solid fa-file-word"></i> Tạo đề từ Word/PDF
+                </button>
                 <button type="button" data-ai-cmd="quiz" class="shrink-0 px-2.5 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/60 dark:hover:bg-indigo-900/70 text-primary-700 dark:text-primary-300 font-semibold text-[11px] flex items-center gap-1 transition-colors">
                     <i class="fa-solid fa-bolt text-amber-500"></i> Đố tôi 1 câu
                 </button>
@@ -85,7 +134,7 @@ export function initAIAssistant(app) {
 
             <!-- Ô nhập câu hỏi / từ khóa -->
             <form id="qm-ai-form" class="p-2.5 border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center gap-2 shrink-0">
-                <input type="text" id="qm-ai-input" autocomplete="off" placeholder="Gõ từ khóa cần tìm hoặc lệnh trợ lý..."
+                <input type="text" id="qm-ai-input" autocomplete="off" placeholder="Gõ 'tạo đề 10 câu...' hoặc từ khóa cần tìm..."
                     class="flex-1 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs sm:text-sm focus:ring-2 focus:ring-primary-500 outline-none">
                 <button type="submit" class="w-9 h-9 rounded-xl bg-primary-600 hover:bg-primary-700 text-white flex items-center justify-center shrink-0 transition-colors" title="Gửi">
                     <i class="fa-solid fa-paper-plane text-xs"></i>
@@ -103,6 +152,7 @@ export function initAIAssistant(app) {
     const adminQuickBtn = document.getElementById('qm-ai-admin-quick');
     const adminFileBtn = document.getElementById('qm-ai-admin-file-btn');
     const fileInputEl = document.getElementById('qm-ai-file-input');
+    const docToExamInputEl = document.getElementById('qm-ai-doc-to-exam-input');
 
     function esc(str) {
         return app.escapeHtml(str);
@@ -160,15 +210,185 @@ export function initAIAssistant(app) {
         addBotHtml(`
             <p>Chào <strong>${esc(name)}</strong>! Mình là <strong>Trợ lý AI nội bộ</strong> của QuizMaster VN.</p>
             <ul class="list-disc pl-4 space-y-1 text-[12px] text-slate-600 dark:text-slate-300">
-                <li><strong>Tìm câu hỏi thông minh:</strong> Gõ từ khóa bất kỳ (tự xếp hạng câu khớp nhất).</li>
+                <li class="text-violet-700 dark:text-violet-300"><strong>Tạo đề từ Word / PDF:</strong> Bấm <em>Tạo đề từ Word/PDF</em> để tải tài liệu bài giảng lên và xuất ra file đề chuẩn A-D có dấu <code>*</code>.</li>
+                <li><strong>Tìm câu hỏi thông minh:</strong> Gõ từ khóa bất kỳ để tra cứu nhanh.</li>
                 <li><strong>Đố vui phản xạ:</strong> Bấm <em>Đố tôi 1 câu</em> hoặc gõ <code>đố vui [tên môn]</code>.</li>
-                <li><strong>Phân tích điểm yếu:</strong> Xem thống kê điểm và môn cần ôn gấp.</li>
-                ${isAdmin ? '<li class="text-amber-700 dark:text-amber-300"><strong>Rà soát file đề (Admin):</strong> Bấm <em>Rà soát file đề</em> để kiểm tra lỗi cấu trúc, đáp án mâu thuẫn &amp; chấm chéo trước khi nạp đề!</li>' : ''}
+                ${isAdmin ? '<li class="text-amber-700 dark:text-amber-300"><strong>Rà soát file đề (Admin):</strong> Bấm <em>Rà soát file đề</em> để kiểm tra lỗi đáp án trước khi nhập đề!</li>' : ''}
             </ul>
         `);
     }
 
-    /* ==================== TÍNH NĂNG 1: TRA CỨU CÂU HỎI THÔNG MINH (RANKING) ==================== */
+    /* ==================== TÍNH NĂNG: TẠO FILE ĐỀ TỪ WORD (.DOCX) / PDF (.PDF) ==================== */
+    function promptDocToExam() {
+        const savedKey = localStorage.getItem(STORAGE_KEY_API) || '';
+        addBotHtml(`
+            <div class="space-y-2 text-[12px]">
+                <p class="font-bold text-violet-700 dark:text-violet-300"><i class="fa-solid fa-file-word mr-1"></i>Tạo File Đề Trắc Nghiệm từ Word (.docx) / PDF (.pdf):</p>
+                <p>Tải lên file tài liệu, giáo trình hoặc đề cương (<code>.docx</code>, <code>.pdf</code>, <code>.txt</code>). AI sẽ đọc toàn bộ nội dung và biên soạn thành file đề chuẩn định dạng <code>A, B, C, D</code> có dấu <code>*</code> ở đáp án đúng.</p>
+                <div class="flex items-center gap-2 pt-1">
+                    <label class="text-[11px] font-semibold text-slate-600 dark:text-slate-300">Số câu cần tạo:</label>
+                    <select id="qm-doc-exam-count" class="px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold">
+                        <option value="10">10 câu</option>
+                        <option value="15" selected>15 câu</option>
+                        <option value="20">20 câu</option>
+                        <option value="30">30 câu</option>
+                        <option value="40">40 câu</option>
+                    </select>
+                </div>
+                <div class="flex flex-wrap gap-1.5 pt-1">
+                    <button type="button" id="qm-trigger-doc-upload" class="px-3 py-1.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white font-bold inline-flex items-center gap-1.5 transition-colors">
+                        <i class="fa-solid fa-cloud-arrow-up"></i> Chọn file Word / PDF
+                    </button>
+                    <button type="button" data-ai-cmd="config-gemini-key" class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-semibold text-[11px]">
+                        <i class="fa-solid fa-key mr-1"></i>${savedKey ? 'Đổi Gemini Key' : 'Gắn Gemini Key Free'}
+                    </button>
+                </div>
+            </div>
+        `);
+    }
+
+    async function handleDocFileSelected(file) {
+        const countEl = document.getElementById('qm-doc-exam-count');
+        const numQuestions = countEl ? parseInt(countEl.value, 10) : 15;
+
+        let apiKey = localStorage.getItem(STORAGE_KEY_API) || '';
+        if (!apiKey) {
+            const entered = window.prompt('Nhập Google Gemini API Key miễn phí (lấy tại aistudio.google.com/apikey) để AI đọc tài liệu và tạo file đề:');
+            if (!entered || !entered.trim()) {
+                addBotHtml(`<p class="text-[12px] text-rose-600">Bạn cần gắn Gemini API Key miễn phí (1 lần duy nhất) để AI đọc nội dung file Word/PDF và soạn đề tự động.</p>`);
+                return;
+            }
+            apiKey = entered.trim();
+            localStorage.setItem(STORAGE_KEY_API, apiKey);
+        }
+
+        addUserText(`Tải lên tài liệu: ${file.name} (Yêu cầu tạo ${numQuestions} câu)`);
+        const statusNode = addBotHtml(`<p><i class="fa-solid fa-spinner fa-spin mr-1.5 text-violet-600"></i>Đang đọc nội dung file <strong>${esc(file.name)}</strong>...</p>`);
+
+        try {
+            const rawText = await extractTextFromDocxOrPdf(file);
+            if (!rawText || rawText.length < 30) {
+                throw new Error('Không trích xuất được chữ từ file này (file PDF dạng ảnh scan chưa OCR hoặc file trống).');
+            }
+
+            // Cắt tối đa ~28.000 ký tự đầu tiên để đảm bảo gọi API nhanh và không vượt giới hạn token
+            const clippedText = rawText.slice(0, 28000);
+            statusNode.querySelector('.flex-1').innerHTML = `<p><i class="fa-solid fa-wand-magic-sparkles fa-spin mr-1.5 text-violet-600"></i>Đã đọc <strong>${clippedText.length.toLocaleString()}</strong> ký tự. AI đang biên soạn <strong>${numQuestions} câu hỏi</strong> chuẩn định dạng...</p>`;
+
+            const prompt = `Dựa HOÀN TOÀN vào nội dung tài liệu dưới đây, hãy biên soạn chính xác ${numQuestions} câu hỏi trắc nghiệm khách quan bao quát các kiến thức quan trọng nhất trong tài liệu.
+
+YÊU CẦU ĐỊNH DẠNG BẮT BUỘC (tuyệt đối không thêm lời mở đầu, không lời kết, không dùng dấu ** in đậm):
+Câu 1: [Nội dung câu hỏi]
+A. [Phương án A]
+*B. [Phương án B - đặt đúng 1 dấu * ngay trước chữ cái của đáp án đúng]
+C. [Phương án C]
+D. [Phương án D]
+Giải thích: [Trích dẫn ngắn gọn ý trong tài liệu giải thích vì sao đáp án này đúng]
+
+NỘI DUNG TÀI LIỆU:
+${clippedText}`;
+
+            const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    contents: [{ parts: [{ text: prompt }] }]
+                })
+            });
+
+            const data = await res.json();
+            if (!res.ok) {
+                if (res.status === 400 || res.status === 403) localStorage.removeItem(STORAGE_KEY_API);
+                throw new Error(data?.error?.message || 'Lỗi kết nối Gemini API');
+            }
+
+            const examText = (data?.candidates?.[0]?.content?.parts?.[0]?.text || '').trim();
+            if (!examText) throw new Error('AI không trả về nội dung đề.');
+
+            const baseName = file.name.replace(/\.[^/.]+$/, '');
+            state.lastGeneratedExam = examText;
+            state.lastGeneratedFileName = `De_${baseName}_${numQuestions}cau.txt`;
+
+            statusNode.remove();
+            renderGeneratedExamBox(examText, `Đã tạo xong đề ${numQuestions} câu từ "${file.name}"`);
+        } catch (err) {
+            statusNode.querySelector('.flex-1').innerHTML = `
+                <p class="text-rose-600 font-semibold"><i class="fa-solid fa-circle-exclamation mr-1"></i>Lỗi xử lý file: ${esc(err.message)}</p>
+            `;
+        }
+    }
+
+    async function handleAIGenerateExamFromText(rawCommand) {
+        const countMatch = rawCommand.match(/(\d+)\s*câu/i);
+        const count = countMatch ? Math.min(Math.max(parseInt(countMatch[1], 10), 1), 40) : 10;
+        const topic = rawCommand
+            .replace(/^(?:tạo|soạn|viết|làm)\s*(?:đề|bộ\s*đề|câu\s*hỏi)?\s*(?:\d+\s*câu)?\s*(?:về|chủ\s*đề|môn)?\s*/i, '')
+            .trim() || 'Kiến thức tổng hợp';
+
+        let apiKey = localStorage.getItem(STORAGE_KEY_API) || '';
+        if (!apiKey) {
+            const entered = window.prompt(`Nhập Google Gemini API Key miễn phí (aistudio.google.com/apikey) để AI soạn ${count} câu về "${topic}":`);
+            if (!entered || !entered.trim()) return;
+            apiKey = entered.trim();
+            localStorage.setItem(STORAGE_KEY_API, apiKey);
+        }
+
+        const statusNode = addBotHtml(`<p><i class="fa-solid fa-spinner fa-spin mr-1.5 text-violet-600"></i>AI đang soạn <strong>${count} câu hỏi</strong> về chủ đề <strong>"${esc(topic)}"</strong>...</p>`);
+
+        try {
+            const prompt = `Hãy soạn đúng ${count} câu hỏi trắc nghiệm khách quan về chủ đề: "${topic}".
+Yêu cầu định dạng BẮT BUỘC (không lời dẫn đầu/cuối, không dấu **):
+Câu 1: [Nội dung câu hỏi]
+A. [Phương án A]
+*B. [Phương án B - chỉ đặt đúng 1 dấu * ngay trước chữ cái đáp án đúng]
+C. [Phương án C]
+D. [Phương án D]
+Giải thích: [Giải thích ngắn gọn 1 câu]`;
+
+            const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    contents: [{ parts: [{ text: prompt }] }]
+                })
+            });
+
+            const data = await res.json();
+            if (!res.ok) {
+                if (res.status === 400 || res.status === 403) localStorage.removeItem(STORAGE_KEY_API);
+                throw new Error(data?.error?.message || 'Lỗi kết nối Gemini API');
+            }
+
+            const examText = (data?.candidates?.[0]?.content?.parts?.[0]?.text || '').trim();
+            if (!examText) throw new Error('AI không trả về nội dung đề.');
+
+            state.lastGeneratedExam = examText;
+            state.lastGeneratedFileName = `De_${normalizeText(topic).replace(/\s+/g, '_')}_${count}cau.txt`;
+            statusNode.remove();
+            renderGeneratedExamBox(examText, `Đề AI soạn: ${topic} (${count} câu)`);
+        } catch (err) {
+            statusNode.querySelector('.flex-1').innerHTML = `<p class="text-rose-600 font-semibold">Lỗi: ${esc(err.message)}</p>`;
+        }
+    }
+
+    function renderGeneratedExamBox(examText, title) {
+        addBotHtml(`
+            <div class="space-y-2">
+                <p class="font-bold text-violet-700 dark:text-violet-300"><i class="fa-solid fa-circle-check text-emerald-500 mr-1"></i>${esc(title)}</p>
+                <pre class="max-h-48 overflow-y-auto p-2.5 rounded-xl bg-slate-900 text-slate-100 text-[11px] whitespace-pre-wrap font-mono leading-relaxed">${esc(examText)}</pre>
+                <div class="flex flex-wrap gap-1.5 pt-1">
+                    <button type="button" data-ai-cmd="download-gen-exam" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] inline-flex items-center gap-1">
+                        <i class="fa-solid fa-download"></i> Tải file đề (.TXT)
+                    </button>
+                    <button type="button" data-ai-cmd="copy-gen-exam" class="px-2.5 py-1.5 rounded-lg bg-primary-600 hover:bg-primary-700 text-white font-semibold text-[11px] inline-flex items-center gap-1">
+                        <i class="fa-regular fa-copy"></i> Copy dán vào Nạp câu hỏi
+                    </button>
+                </div>
+            </div>
+        `);
+    }
+
+    /* ==================== TÍNH NĂNG: TRA CỨU CÂU HỎI THÔNG MINH ==================== */
     function handleSearchQuestions(rawQuery) {
         const cleaned = rawQuery
             .replace(/^(?:tìm(?:\s*kiếm)?|tra(?:\s*cứu)?|câu\s*hỏi\s*về|search)\s+/i, '')
@@ -189,19 +409,14 @@ export function initAIAssistant(app) {
             sub.questions.forEach(q => {
                 const hay = normalizeText(`${q.question} ${(q.options || []).join(' ')} ${q.explanation || ''}`);
                 let score = 0;
-                if (hay.includes(normFull)) {
-                    score += 100;
-                } else if (tokens.length > 0) {
+                if (hay.includes(normFull)) score += 100;
+                else if (tokens.length > 0) {
                     let hit = 0;
-                    tokens.forEach(tk => {
-                        if (hay.includes(tk)) hit++;
-                    });
+                    tokens.forEach(tk => { if (hay.includes(tk)) hit++; });
                     if (hit === tokens.length) score += 60;
                     else if (hit >= Math.ceil(tokens.length * 0.6)) score += hit * 10;
                 }
-                if (score > 0) {
-                    matches.push({ subjectName: sub.name, q, score });
-                }
+                if (score > 0) matches.push({ subjectName: sub.name, q, score });
             });
         });
 
@@ -210,7 +425,7 @@ export function initAIAssistant(app) {
         if (matches.length === 0) {
             addBotHtml(`
                 <p>Không tìm thấy câu hỏi nào khớp với từ khóa <strong>"${esc(cleaned)}"</strong>.</p>
-                <p class="text-[11px] text-slate-400">Mẹo: Thử tìm bằng 1-2 từ khóa chính ngắn gọn hơn.</p>
+                <p class="text-[11px] text-slate-400">Mẹo: Gõ <code>tạo đề 10 câu về ${esc(cleaned)}</code> hoặc bấm <strong>Tạo đề từ Word/PDF</strong> để AI soạn bộ đề mới!</p>
             `);
             return;
         }
@@ -240,7 +455,7 @@ export function initAIAssistant(app) {
         `);
     }
 
-    /* ==================== TÍNH NĂNG 2: PHÂN TÍCH ĐIỂM YẾU ==================== */
+    /* ==================== TÍNH NĂNG: PHÂN TÍCH ĐIỂM YẾU ==================== */
     function handleAnalyzeWeakness() {
         const list = Array.isArray(app.history) ? app.history : [];
         if (list.length === 0) {
@@ -257,9 +472,7 @@ export function initAIAssistant(app) {
         const bySubject = {};
         list.forEach(h => {
             const key = h.subjectName || 'Khác';
-            if (!bySubject[key]) {
-                bySubject[key] = { name: key, count: 0, sumScore: 0 };
-            }
+            if (!bySubject[key]) bySubject[key] = { name: key, count: 0, sumScore: 0 };
             bySubject[key].count++;
             bySubject[key].sumScore += Number(h.score || 0);
         });
@@ -301,7 +514,7 @@ export function initAIAssistant(app) {
         `);
     }
 
-    /* ==================== TÍNH NĂNG 3: ĐỐ VUI THEO MÔN + STREAK ==================== */
+    /* ==================== TÍNH NĂNG: ĐỐ VUI THEO MÔN + STREAK ==================== */
     function handleMiniQuiz(subjectFilterRaw = '') {
         const filterNorm = normalizeText(subjectFilterRaw);
         const pool = [];
@@ -400,12 +613,11 @@ export function initAIAssistant(app) {
         scrollToBottom();
     }
 
-    /* ==================== TÍNH NĂNG 4: ADMIN RÀ SOÁT FILE & CHẤM CHÉO ĐÁP ÁN ==================== */
+    /* ==================== TÍNH NĂNG: ADMIN RÀ SOÁT FILE & CHẤM CHÉO ĐÁP ÁN ==================== */
     function parseQuestionsFromRaw(content, fileName = '') {
         const lower = fileName.toLowerCase();
         const trimmed = content.trim();
 
-        // 1. Thử parse JSON nếu là .json hoặc bắt đầu bằng [ / {
         if (lower.endsWith('.json') || trimmed.startsWith('[') || trimmed.startsWith('{')) {
             try {
                 const parsed = JSON.parse(trimmed);
@@ -419,17 +631,15 @@ export function initAIAssistant(app) {
                         multiStars: 0
                     }));
                 }
-            } catch (_) { /* fallback sang parser văn bản */ }
+            } catch (_) { /* fallback */ }
         }
 
-        // 2. Nếu là HTML thì trích xuất text thuần
         let plainText = trimmed;
         if (lower.endsWith('.html') || lower.endsWith('.htm') || /<html|<body|<div|<p/i.test(trimmed)) {
             const doc = new DOMParser().parseFromString(trimmed, 'text/html');
             plainText = doc.body ? (doc.body.innerText || doc.body.textContent || '') : trimmed;
         }
 
-        // 3. Parse định dạng chuẩn A, B, C, D có dấu * đánh dấu đáp án đúng
         const lines = plainText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
         const questions = [];
         let current = null;
@@ -482,7 +692,6 @@ export function initAIAssistant(app) {
         return questions;
     }
 
-    // Tự động kiểm tra phép tính số học đơn giản trong câu hỏi (VD: "25 * 4 + 10 = ?")
     function tryVerifySimpleMath(questionText, correctOptionText) {
         const exprMatch = questionText.match(/(\d+(?:\.\d+)?(?:\s*[\+\-\*\/x×÷]\s*\d+(?:\.\d+)?)+)/);
         if (!exprMatch) return null;
@@ -504,7 +713,6 @@ export function initAIAssistant(app) {
 
     function runOfflineFileAudit(questions, sourceLabel) {
         const letters = ['A', 'B', 'C', 'D'];
-        // Xây dựng chỉ mục câu hỏi đã có trong ngân hàng đề để đối chiếu chéo
         const existingMap = new Map();
         app.subjects.forEach(sub => {
             if (sub.type === 'html-app' || !Array.isArray(sub.questions)) return;
@@ -528,31 +736,18 @@ export function initAIAssistant(app) {
             const qIssues = [];
             const validOpts = (q.options || []).filter(o => typeof o === 'string' && o.trim().length > 0);
 
-            if (validOpts.length < 4) {
-                qIssues.push(`Thiếu phương án (mới có ${validOpts.length}/4 đáp án A-D).`);
-            }
-            if (q.correctIndex < 0 || q.correctIndex > 3 || !q.options[q.correctIndex]) {
-                qIssues.push(`Chưa đánh dấu (*) đáp án đúng hợp lệ.`);
-            }
-            if (q.multiStars > 0) {
-                qIssues.push(`Có nhiều hơn 1 đáp án được gắn dấu (*).`);
-            }
+            if (validOpts.length < 4) qIssues.push(`Thiếu phương án (mới có ${validOpts.length}/4 đáp án A-D).`);
+            if (q.correctIndex < 0 || q.correctIndex > 3 || !q.options[q.correctIndex]) qIssues.push(`Chưa đánh dấu (*) đáp án đúng hợp lệ.`);
+            if (q.multiStars > 0) qIssues.push(`Có nhiều hơn 1 đáp án được gắn dấu (*).`);
 
-            // Kiểm tra trùng phương án trong cùng 1 câu
             const normOpts = validOpts.map(o => normalizeText(o));
-            if (new Set(normOpts).size < normOpts.length) {
-                qIssues.push(`Có 2 phương án A/B/C/D bị trùng nội dung.`);
-            }
+            if (new Set(normOpts).size < normOpts.length) qIssues.push(`Có 2 phương án A/B/C/D bị trùng nội dung.`);
 
-            // Kiểm tra trùng lặp trong chính file đang gửi
             const normQ = normalizeText(q.question);
             if (normQ.length >= 10) {
-                if (seenInFile.has(normQ)) {
-                    qIssues.push(`Câu hỏi bị lặp lại trong cùng file.`);
-                }
+                if (seenInFile.has(normQ)) qIssues.push(`Câu hỏi bị lặp lại trong cùng file.`);
                 seenInFile.add(normQ);
 
-                // Đối chiếu chéo với kho đề hiện có trên hệ thống
                 if (existingMap.has(normQ) && q.options[q.correctIndex]) {
                     const prev = existingMap.get(normQ);
                     const currAnsNorm = normalizeText(q.options[q.correctIndex]);
@@ -562,7 +757,6 @@ export function initAIAssistant(app) {
                 }
             }
 
-            // Đối chiếu lời giải thích (nếu có) xem có nhắc đến chữ cái đáp án khác không
             if (q.explanation && q.correctIndex >= 0) {
                 const expAns = q.explanation.match(/(?:đáp\s*án|chọn)\s*([A-D])\b/i);
                 if (expAns) {
@@ -574,7 +768,6 @@ export function initAIAssistant(app) {
                 }
             }
 
-            // Kiểm tra toán học cơ bản
             if (q.correctIndex >= 0) {
                 const mathWarn = tryVerifySimpleMath(q.question, q.options[q.correctIndex]);
                 if (mathWarn) qIssues.push(mathWarn);
@@ -638,7 +831,6 @@ export function initAIAssistant(app) {
                     : `<div class="space-y-2">${issueCards}${issues.length > 8 ? `<p class="text-[11px] text-slate-400">...và còn ${issues.length - 8} câu cảnh báo khác.</p>` : ''}</div>`
                 }
 
-                <!-- Tầng 2: Chấm chéo kiến thức chuyên sâu -->
                 <div class="p-2.5 rounded-xl bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200/70 dark:border-indigo-800/50 space-y-2 text-[11.5px]">
                     <p class="font-bold text-indigo-900 dark:text-indigo-200">
                         <i class="fa-solid fa-brain mr-1"></i>Chấm đúng/sai kiến thức từng đáp án:
@@ -664,14 +856,14 @@ export function initAIAssistant(app) {
 
         let apiKey = localStorage.getItem(STORAGE_KEY_API) || '';
         if (!apiKey) {
-            const entered = window.prompt('Nhập Google Gemini API Key miễn phí (lấy tại aistudio.google.com) để AI tự động chấm đúng/sai kiến thức từng câu:');
+            const entered = window.prompt('Nhập Google Gemini API Key miễn phí (lấy tại aistudio.google.com/apikey) để AI tự động chấm đúng/sai kiến thức từng câu:');
             if (!entered || !entered.trim()) return;
             apiKey = entered.trim();
             localStorage.setItem(STORAGE_KEY_API, apiKey);
         }
 
         const letters = ['A', 'B', 'C', 'D'];
-        const sample = state.lastAuditReport.questions.slice(0, 35); // Giới hạn 35 câu/lượt để phản hồi nhanh
+        const sample = state.lastAuditReport.questions.slice(0, 35);
         const formattedList = sample.map((q, idx) => {
             const opts = (q.options || []).map((o, i) => `${i === q.correctIndex ? '*' : ''}${letters[i]}. ${o}`).join(' | ');
             return `Câu ${idx + 1}: ${q.question}\n   ${opts}`;
@@ -705,7 +897,6 @@ export function initAIAssistant(app) {
         } catch (err) {
             statusNode.querySelector('.flex-1').innerHTML = `
                 <p class="text-rose-600 font-semibold"><i class="fa-solid fa-circle-exclamation mr-1"></i>Không thể gọi API: ${esc(err.message)}</p>
-                <p class="text-[11px] text-slate-500">Bạn vẫn có thể bấm nút <strong>"Copy đề + Prompt chấm chéo"</strong> để kiểm tra miễn phí 100% mà không cần API Key.</p>
             `;
         }
     }
@@ -721,9 +912,9 @@ export function initAIAssistant(app) {
         const fullPrompt = `Hãy đóng vai giáo viên thẩm định đề thi. Dưới đây là bộ câu hỏi trắc nghiệm có đánh dấu (*) ở đáp án được chọn là đúng. Hãy rà soát từng câu, chỉ ra câu nào chọn SAI đáp án (*) và giải thích ngắn gọn đáp án đúng:\n\n${textLines}`;
 
         navigator.clipboard.writeText(fullPrompt).then(() => {
-            addBotHtml(`<p class="text-emerald-700 dark:text-emerald-300 font-semibold"><i class="fa-solid fa-check mr-1"></i>Đã copy toàn bộ <strong>${state.lastAuditReport.questions.length}</strong> câu hỏi kèm lệnh thẩm định vào bộ nhớ tạm! Bạn chỉ cần dán (Ctrl+V) vào khung chat AI là có ngay kết quả.</p>`);
+            addBotHtml(`<p class="text-emerald-700 dark:text-emerald-300 font-semibold"><i class="fa-solid fa-check mr-1"></i>Đã copy toàn bộ <strong>${state.lastAuditReport.questions.length}</strong> câu hỏi kèm lệnh thẩm định vào bộ nhớ tạm!</p>`);
         }).catch(() => {
-            addBotHtml(`<p class="text-rose-600">Trình duyệt chặn quyền copy tự động, hãy thử lại trên kết nối HTTPS hoặc localhost.</p>`);
+            addBotHtml(`<p class="text-rose-600">Trình duyệt chặn quyền copy tự động.</p>`);
         });
     }
 
@@ -735,9 +926,9 @@ export function initAIAssistant(app) {
         addBotHtml(`
             <div class="space-y-2 text-[12px]">
                 <p class="font-bold text-amber-700 dark:text-amber-300"><i class="fa-solid fa-file-shield mr-1"></i>Rà soát &amp; Chấm chéo File đề trước khi nhập:</p>
-                <p>Hỗ trợ file <code>.txt</code>, <code>.json</code>, <code>.html</code> (định dạng A, B, C, D có dấu <code>*</code> ở đáp án đúng) hoặc bạn có thể <strong>dán trực tiếp</strong> danh sách câu hỏi vào ô chat bên dưới.</p>
+                <p>Hỗ trợ file <code>.txt</code>, <code>.json</code>, <code>.html</code> (định dạng A, B, C, D có dấu <code>*</code> ở đáp án đúng) hoặc dán trực tiếp danh sách câu hỏi vào ô chat.</p>
                 <button type="button" id="qm-trigger-file-pick" class="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold inline-flex items-center gap-1.5 transition-colors">
-                    <i class="fa-solid fa-upload"></i> Chọn file từ máy tính
+                    <i class="fa-solid fa-upload"></i> Chọn file đề từ máy tính
                 </button>
             </div>
         `);
@@ -803,10 +994,10 @@ export function initAIAssistant(app) {
         addBotHtml(`
             <div class="space-y-1.5 text-[12px]">
                 <p class="font-bold text-slate-900 dark:text-white">Hướng dẫn sử dụng nhanh:</p>
-                <p>1. <strong>Tra cứu:</strong> Gõ <code>tìm [từ khóa]</code> để tìm nhanh câu hỏi &amp; đáp án.</p>
-                <p>2. <strong>Đố vui:</strong> Gõ <code>đố vui</code> hoặc <code>đố vui [tên môn]</code> để luyện phản xạ.</p>
-                <p>3. <strong>Phân tích điểm:</strong> Bấm nút <em>Phân tích điểm</em> để xem điểm trung bình từng môn.</p>
-                ${app.isAdmin() ? '<p>4. <strong>Admin rà soát đề:</strong> Bấm <em>Rà soát file đề</em> hoặc dán trực tiếp nội dung câu hỏi A/B/C/D vào khung chat để kiểm tra lỗi trước khi thêm môn.</p>' : ''}
+                <p>1. <strong>Tạo đề từ Word / PDF:</strong> Bấm <em>Tạo đề từ Word/PDF</em> để tải tài liệu bài giảng lên và xuất ra file đề chuẩn A-D có dấu <code>*</code>.</p>
+                <p>2. <strong>Tra cứu:</strong> Gõ <code>tìm [từ khóa]</code> để tìm nhanh câu hỏi &amp; đáp án.</p>
+                <p>3. <strong>Đố vui:</strong> Gõ <code>đố vui</code> hoặc <code>đố vui [tên môn]</code> để luyện phản xạ.</p>
+                ${app.isAdmin() ? '<p>4. <strong>Admin rà soát đề:</strong> Bấm <em>Rà soát file đề</em> để kiểm tra lỗi cấu trúc và chấm chéo đáp án trước khi nạp đề.</p>' : ''}
             </div>
         `);
     }
@@ -815,7 +1006,7 @@ export function initAIAssistant(app) {
         const text = String(rawText || '').trim();
         if (!text) return;
 
-        // Nếu Admin dán trực tiếp bộ câu hỏi (có chứa A. / B. / *A.) vào khung chat -> tự động rà soát luôn
+        // Nếu Admin dán trực tiếp bộ câu hỏi có A. / B. / *A. -> tự động rà soát luôn
         if (app.isAdmin() && /(?:^|\n)\s*\*?[A-D]\s*[.)\-:]/i.test(text) && text.includes('\n')) {
             addUserText(`[Dán nội dung đề - ${text.length} ký tự]`);
             const qs = parseQuestionsFromRaw(text, 'văn bản dán trực tiếp');
@@ -828,7 +1019,9 @@ export function initAIAssistant(app) {
         addUserText(text);
         const norm = normalizeText(text);
 
-        if (norm.startsWith('do vui') || norm.startsWith('do toi') || norm === 'quiz') {
+        if (norm.startsWith('tao de') || norm.startsWith('soan de') || norm.startsWith('lam de')) {
+            handleAIGenerateExamFromText(text);
+        } else if (norm.startsWith('do vui') || norm.startsWith('do toi') || norm === 'quiz') {
             const subFilter = text.replace(/^(?:đố\s*vui|đố\s*tôi|quiz)\s*(?:môn)?\s*/i, '').trim();
             handleMiniQuiz(subFilter);
         } else if (norm === 'analyze' || norm.includes('phan tich') || norm.includes('diem yeu')) {
@@ -845,6 +1038,13 @@ export function initAIAssistant(app) {
     }
 
     /* ==================== SỰ KIỆN GIAO DIỆN & UPLOAD FILE ==================== */
+    docToExamInputEl.addEventListener('change', (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        handleDocFileSelected(file);
+        docToExamInputEl.value = '';
+    });
+
     fileInputEl.addEventListener('change', (e) => {
         const file = e.target.files?.[0];
         if (!file) return;
@@ -854,7 +1054,7 @@ export function initAIAssistant(app) {
             addUserText(`Gửi file rà soát: ${file.name}`);
             const parsedQuestions = parseQuestionsFromRaw(content, file.name);
             if (parsedQuestions.length === 0) {
-                addBotHtml(`<p class="text-rose-600">Không nhận diện được câu hỏi trắc nghiệm nào trong file <strong>${esc(file.name)}</strong>. Hãy đảm bảo file có định dạng câu hỏi và các đáp án A, B, C, D.</p>`);
+                addBotHtml(`<p class="text-rose-600">Không nhận diện được câu hỏi trắc nghiệm nào trong file <strong>${esc(file.name)}</strong>.</p>`);
             } else {
                 runOfflineFileAudit(parsedQuestions, file.name);
             }
@@ -896,6 +1096,10 @@ export function initAIAssistant(app) {
     });
 
     root.addEventListener('click', (e) => {
+        if (e.target.closest('#qm-trigger-doc-upload')) {
+            docToExamInputEl.click();
+            return;
+        }
         if (e.target.closest('#qm-trigger-file-pick')) {
             fileInputEl.click();
             return;
@@ -904,7 +1108,26 @@ export function initAIAssistant(app) {
         const cmdBtn = e.target.closest('[data-ai-cmd]');
         if (cmdBtn) {
             const cmd = cmdBtn.getAttribute('data-ai-cmd');
-            if (cmd === 'quiz') { addUserText('Đố tôi 1 câu ngẫu nhiên'); handleMiniQuiz(); }
+            if (cmd === 'doc-to-exam') { promptDocToExam(); }
+            else if (cmd === 'config-gemini-key') {
+                const entered = window.prompt('Nhập Google Gemini API Key miễn phí (aistudio.google.com/apikey):', localStorage.getItem(STORAGE_KEY_API) || '');
+                if (entered && entered.trim()) {
+                    localStorage.setItem(STORAGE_KEY_API, entered.trim());
+                    addBotHtml(`<p class="text-emerald-600 font-semibold"><i class="fa-solid fa-check mr-1"></i>Đã lưu Gemini API Key thành công!</p>`);
+                }
+            } else if (cmd === 'copy-gen-exam' && state.lastGeneratedExam) {
+                navigator.clipboard.writeText(state.lastGeneratedExam).then(() => {
+                    addBotHtml(`<p class="text-emerald-600 font-semibold"><i class="fa-solid fa-check mr-1"></i>Đã copy toàn bộ đề! Bạn hãy mở mục <strong>Nạp câu hỏi</strong> và dán (Ctrl+V) vào nhé.</p>`);
+                });
+            } else if (cmd === 'download-gen-exam' && state.lastGeneratedExam) {
+                const blob = new Blob([state.lastGeneratedExam], { type: 'text/plain;charset=utf-8' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = state.lastGeneratedFileName || 'de-trac-nghiem.txt';
+                a.click();
+                URL.revokeObjectURL(url);
+            } else if (cmd === 'quiz') { addUserText('Đố tôi 1 câu ngẫu nhiên'); handleMiniQuiz(); }
             else if (cmd === 'quiz-next') { handleMiniQuiz(state.activeQuiz?.filter || ''); }
             else if (cmd === 'analyze') { addUserText('Phân tích điểm yếu của tôi'); handleAnalyzeWeakness(); }
             else if (cmd === 'admin-file-check') { promptAdminFileUpload(); }
