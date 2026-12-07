@@ -10,6 +10,7 @@
 
 export function initAIAssistant(app) {
     const STORAGE_KEY_API = 'qm_admin_free_gemini_key';
+    const GEMINI_MODELS = ['gemini-3.5-flash-lite', 'gemini-flash-latest'];
 
     const state = {
         isOpen: false,
@@ -20,6 +21,35 @@ export function initAIAssistant(app) {
         lastGeneratedExam: '',
         lastGeneratedFileName: 'de-trac-nghiem-ai.txt'
     };
+
+    async function callGeminiWithFallback(apiKey, prompt) {
+        let lastErrorMessage = 'Lỗi kết nối Gemini API';
+        let lastStatus = 0;
+
+        for (const modelName of GEMINI_MODELS) {
+            const res = await fetch(
+                `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(apiKey)}`,
+                {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        contents: [{ parts: [{ text: prompt }] }]
+                    })
+                }
+            );
+            const data = await res.json();
+            if (res.ok) {
+                return (data?.candidates?.[0]?.content?.parts?.[0]?.text || '').trim();
+            }
+            lastStatus = res.status;
+            lastErrorMessage = data?.error?.message || lastErrorMessage;
+        }
+
+        if (lastStatus === 400 || lastStatus === 403) {
+            localStorage.removeItem(STORAGE_KEY_API);
+        }
+        throw new Error(lastErrorMessage);
+    }
 
     // Hàm nạp động thư viện đọc DOCX (Mammoth) & PDF (PDF.js) từ CDN khi cần
     function loadScriptOnce(src) {
@@ -49,7 +79,7 @@ export function initAIAssistant(app) {
             window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
             const pdf = await window.pdfjsLib.getDocument({ data: arrayBuffer }).promise;
             let fullText = '';
-            const maxPages = Math.min(pdf.numPages, 40); // Giới hạn 40 trang đầu để tránh tràn bộ nhớ
+            const maxPages = Math.min(pdf.numPages, 40);
             for (let p = 1; p <= maxPages; p++) {
                 const page = await pdf.getPage(p);
                 const content = await page.getTextContent();
@@ -59,7 +89,6 @@ export function initAIAssistant(app) {
             return fullText.trim();
         }
 
-        // Hỗ trợ thêm file .txt / .html nếu người dùng chọn nhầm
         return await file.text();
     }
 
@@ -68,18 +97,15 @@ export function initAIAssistant(app) {
     root.id = 'qm-ai-assistant-root';
     root.className = 'hidden';
     root.innerHTML = `
-        <!-- Nút mở khung chat nổi -->
         <button type="button" id="qm-ai-fab" title="Mở Trợ lý AI QuizMaster"
             class="fixed bottom-5 right-5 z-40 w-14 h-14 rounded-2xl bg-gradient-to-br from-primary-600 via-indigo-600 to-violet-600 hover:from-primary-700 hover:to-violet-700 text-white shadow-xl shadow-primary-600/30 flex items-center justify-center transition-all hover:scale-105 active:scale-95">
             <i class="fa-solid fa-robot text-xl"></i>
             <span class="absolute -top-1 -right-1 w-3.5 h-3.5 rounded-full bg-emerald-400 border-2 border-white dark:border-slate-900"></span>
         </button>
 
-        <!-- Khung chat Trợ lý AI -->
         <div id="qm-ai-panel"
             class="fixed right-4 sm:right-5 z-40 hidden flex-col w-[calc(100vw-2rem)] sm:w-[420px] max-h-[82vh] h-[580px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-2xl overflow-hidden fade-in"
             style="bottom: 5.25rem;">
-            <!-- Header -->
             <div class="px-4 py-3.5 bg-gradient-to-r from-primary-600 via-indigo-600 to-violet-600 text-white flex items-center justify-between shrink-0">
                 <div class="flex items-center gap-2.5">
                     <div class="w-9 h-9 rounded-xl bg-white/15 backdrop-blur-sm flex items-center justify-center">
@@ -103,14 +129,11 @@ export function initAIAssistant(app) {
                 </div>
             </div>
 
-            <!-- Danh sách tin nhắn -->
             <div id="qm-ai-messages" class="flex-1 overflow-y-auto p-3.5 space-y-3 bg-slate-50/70 dark:bg-slate-950/50 text-xs sm:text-[13px]"></div>
 
-            <!-- Input file ẩn: 1 cho tạo đề từ Word/PDF, 1 cho rà soát file đề -->
             <input type="file" id="qm-ai-doc-to-exam-input" accept=".docx,.pdf,.txt" class="hidden">
             <input type="file" id="qm-ai-file-input" accept=".txt,.json,.csv,.html,.htm" class="hidden">
 
-            <!-- Thanh nút bấm nhanh (Quick Actions) -->
             <div id="qm-ai-quick-bar" class="px-3 py-2 border-t border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center gap-1.5 overflow-x-auto shrink-0">
                 <button type="button" data-ai-cmd="doc-to-exam" class="shrink-0 px-2.5 py-1.5 rounded-xl bg-violet-50 hover:bg-violet-100 dark:bg-violet-950/60 dark:hover:bg-violet-900/70 text-violet-700 dark:text-violet-300 font-semibold text-[11px] flex items-center gap-1 transition-colors">
                     <i class="fa-solid fa-file-word"></i> Tạo đề từ Word/PDF
@@ -132,7 +155,6 @@ export function initAIAssistant(app) {
                 </button>
             </div>
 
-            <!-- Ô nhập câu hỏi / từ khóa -->
             <form id="qm-ai-form" class="p-2.5 border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center gap-2 shrink-0">
                 <input type="text" id="qm-ai-input" autocomplete="off" placeholder="Gõ 'tạo đề 10 câu...' hoặc từ khóa cần tìm..."
                     class="flex-1 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs sm:text-sm focus:ring-2 focus:ring-primary-500 outline-none">
@@ -271,7 +293,6 @@ export function initAIAssistant(app) {
                 throw new Error('Không trích xuất được chữ từ file này (file PDF dạng ảnh scan chưa OCR hoặc file trống).');
             }
 
-            // Cắt tối đa ~28.000 ký tự đầu tiên để đảm bảo gọi API nhanh và không vượt giới hạn token
             const clippedText = rawText.slice(0, 28000);
             statusNode.querySelector('.flex-1').innerHTML = `<p><i class="fa-solid fa-wand-magic-sparkles fa-spin mr-1.5 text-violet-600"></i>Đã đọc <strong>${clippedText.length.toLocaleString()}</strong> ký tự. AI đang biên soạn <strong>${numQuestions} câu hỏi</strong> chuẩn định dạng...</p>`;
 
@@ -288,21 +309,7 @@ Giải thích: [Trích dẫn ngắn gọn ý trong tài liệu giải thích vì
 NỘI DUNG TÀI LIỆU:
 ${clippedText}`;
 
-            const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    contents: [{ parts: [{ text: prompt }] }]
-                })
-            });
-
-            const data = await res.json();
-            if (!res.ok) {
-                if (res.status === 400 || res.status === 403) localStorage.removeItem(STORAGE_KEY_API);
-                throw new Error(data?.error?.message || 'Lỗi kết nối Gemini API');
-            }
-
-            const examText = (data?.candidates?.[0]?.content?.parts?.[0]?.text || '').trim();
+            const examText = await callGeminiWithFallback(apiKey, prompt);
             if (!examText) throw new Error('AI không trả về nội dung đề.');
 
             const baseName = file.name.replace(/\.[^/.]+$/, '');
@@ -345,21 +352,7 @@ C. [Phương án C]
 D. [Phương án D]
 Giải thích: [Giải thích ngắn gọn 1 câu]`;
 
-            const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    contents: [{ parts: [{ text: prompt }] }]
-                })
-            });
-
-            const data = await res.json();
-            if (!res.ok) {
-                if (res.status === 400 || res.status === 403) localStorage.removeItem(STORAGE_KEY_API);
-                throw new Error(data?.error?.message || 'Lỗi kết nối Gemini API');
-            }
-
-            const examText = (data?.candidates?.[0]?.content?.parts?.[0]?.text || '').trim();
+            const examText = await callGeminiWithFallback(apiKey, prompt);
             if (!examText) throw new Error('AI không trả về nội dung đề.');
 
             state.lastGeneratedExam = examText;
@@ -874,24 +867,10 @@ Giải thích: [Giải thích ngắn gọn 1 câu]`;
         try {
             const prompt = `Bạn là chuyên gia thẩm định đề thi trắc nghiệm. Hãy kiểm tra tính chính xác về mặt kiến thức của đáp án có dấu (*) trong danh sách câu hỏi dưới đây.\nChỉ liệt kê những câu có đáp án (*) BỊ SAI kiến thức hoặc gây tranh cãi, kèm giải thích ngắn gọn đáp án nào mới đúng. Nếu tất cả đều đúng, chỉ cần xác nhận "Tất cả đáp án đều chính xác".\n\n${formattedList}`;
 
-            const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    contents: [{ parts: [{ text: prompt }] }]
-                })
-            });
-
-            const data = await res.json();
-            if (!res.ok) {
-                if (res.status === 400 || res.status === 403) localStorage.removeItem(STORAGE_KEY_API);
-                throw new Error(data?.error?.message || 'Lỗi kết nối Gemini API');
-            }
-
-            const replyText = data?.candidates?.[0]?.content?.parts?.[0]?.text || 'Không nhận được phản hồi.';
+            const replyText = await callGeminiWithFallback(apiKey, prompt);
             statusNode.querySelector('.flex-1').innerHTML = `
                 <p class="font-bold text-indigo-700 dark:text-indigo-300"><i class="fa-solid fa-wand-magic-sparkles mr-1"></i>Kết quả thẩm định kiến thức AI:</p>
-                <div class="whitespace-pre-line text-[12px] leading-relaxed">${esc(replyText)}</div>
+                <div class="whitespace-pre-line text-[12px] leading-relaxed">${esc(replyText || 'Không nhận được phản hồi.')}</div>
             `;
             scrollToBottom();
         } catch (err) {
@@ -1006,7 +985,6 @@ Giải thích: [Giải thích ngắn gọn 1 câu]`;
         const text = String(rawText || '').trim();
         if (!text) return;
 
-        // Nếu Admin dán trực tiếp bộ câu hỏi có A. / B. / *A. -> tự động rà soát luôn
         if (app.isAdmin() && /(?:^|\n)\s*\*?[A-D]\s*[.)\-:]/i.test(text) && text.includes('\n')) {
             addUserText(`[Dán nội dung đề - ${text.length} ký tự]`);
             const qs = parseQuestionsFromRaw(text, 'văn bản dán trực tiếp');
