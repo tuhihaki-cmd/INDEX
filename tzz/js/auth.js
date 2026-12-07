@@ -327,5 +327,34 @@ export const authMethods = {
         } catch (e) {
             this.showToast('Lỗi khi đăng xuất!', 'error');
         }
+    },
+
+    renderUsersView() {
+        if (!this.requireAdmin()) return;
+
+        const container = document.getElementById('main-container');
+        container.innerHTML = `
+            <div class="space-y-5 fade-in">
+                <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-sm space-y-4">
+                    <div class="flex items-center gap-3">
+                        <div class="w-11 h-11 rounded-xl bg-primary-100 dark:bg-primary-900/40 text-primary-600 dark:text-primary-400 flex items-center justify-center text-lg">
+                            <i class="fa-solid fa-users-gear"></i>
+                        </div>
+                        <div>
+                            <h2 class="text-lg font-extrabold text-slate-900 dark:text-white">Quản lý Tài khoản &amp; Bảo mật Firebase</h2>
+                            <p class="text-xs text-slate-500 dark:text-slate-400">Hệ thống đang kết nối trực tiếp với dự án Firebase <strong>inderx-a5c48</strong></p>
+                        </div>
+                    </div>
+                    <p class="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                        Bất kỳ người dùng nào truy cập link trang web của bạn đều có thể tự bấm tab <strong>Đăng ký thành viên</strong> để tạo tài khoản riêng (được cấp quyền <strong>MEMBER</strong> chỉ xem và làm bài thi, không thể chỉnh sửa đề). Để xem toàn bộ danh sách tài khoản đã đăng ký hoặc khóa/xóa tài khoản thành viên, bạn mở trực tiếp bảng điều khiển <strong>Authentication -> Users</strong> trên Firebase Console.
+                    </p>
+                    <div class="pt-2">
+                        <a href="https://console.firebase.google.com/project/inderx-a5c48/authentication/users" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-primary-600 hover:bg-primary-700 text-white text-xs sm:text-sm font-semibold shadow-sm transition-all">
+                            <i class="fa-solid fa-arrow-up-right-from-square"></i> Mở danh sách thành viên trên Firebase Console
+                        </a>
+                    </div>
+                </div>
+            </div>
+        `;
     }
 };

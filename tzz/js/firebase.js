@@ -15,7 +15,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
 
 // Cấu hình Firebase dự án INDERX (inderx-a5c48)
-export const firebaseConfig = {
+const firebaseConfig = {
     apiKey: "AIzaSyBh2p4REQYE7Pr4kBHH4X4xe9GXNGb1yRQ",
     authDomain: "inderx-a5c48.firebaseapp.com",
     projectId: "inderx-a5c48",
@@ -25,10 +25,9 @@ export const firebaseConfig = {
     measurementId: "G-WQLF2C2TZJ"
 };
 
-export const fbApp = initializeApp(firebaseConfig);
+const fbApp = initializeApp(firebaseConfig);
 export const auth = getAuth(fbApp);
 export const db = getFirestore(fbApp);
-
 export {
     signInWithEmailAndPassword,
     createUserWithEmailAndPassword,

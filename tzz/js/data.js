@@ -185,7 +185,7 @@ export const DEFAULT_SUBJECTS = [
     }
 ];
 
-export const SUBJECT_COLORS = {
+const SUBJECT_COLORS = {
     indigo: { name: 'Chàm (Indigo)', bg: 'bg-indigo-100 dark:bg-indigo-900/40', text: 'text-indigo-600 dark:text-indigo-400', badge: 'bg-indigo-600' },
     emerald: { name: 'Xanh ngọc', bg: 'bg-emerald-100 dark:bg-emerald-900/40', text: 'text-emerald-600 dark:text-emerald-400', badge: 'bg-emerald-600' },
     amber: { name: 'Vàng cam', bg: 'bg-amber-100 dark:bg-amber-900/40', text: 'text-amber-600 dark:text-amber-400', badge: 'bg-amber-500' },
@@ -194,7 +194,7 @@ export const SUBJECT_COLORS = {
     cyan: { name: 'Xanh lơ', bg: 'bg-cyan-100 dark:bg-cyan-900/40', text: 'text-cyan-600 dark:text-cyan-400', badge: 'bg-cyan-600' }
 };
 
-export const SUBJECT_ICONS = [
+const SUBJECT_ICONS = [
     'fa-book-open', 'fa-calculator', 'fa-language', 'fa-landmark', 'fa-laptop-code', 'fa-atom',
     'fa-flask', 'fa-earth-asia', 'fa-scale-balanced', 'fa-stethoscope', 'fa-briefcase', 'fa-music'
 ];
