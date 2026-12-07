@@ -69,7 +69,7 @@
                             <i class="fa-solid fa-cloud"></i> Cloud
                         </span>
                     </div>
-                    <p class="text-[11px] text-slate-500 dark:text-slate-400 font-medium mt-0.5 hidden sm:block">Kho đề &amp; Luyện thi trắc nghiệm đa môn</p>
+                    <p class="text-[11px] text-slate-500 dark:text-slate-400 font-medium mt-0.5 hidden sm:block">Kho đề &amp; Ứng dụng trắc nghiệm đa môn</p>
                 </div>
             </div>
 
@@ -80,10 +80,16 @@
                     <span class="hidden md:inline">Môn học</span>
                 </button>
 
-                <!-- Admin Only: Tải đề lên -->
-                <button type="button" data-action="open-upload" class="admin-only hidden px-3 py-2 rounded-xl text-sm font-semibold flex items-center gap-2 bg-primary-600 hover:bg-primary-700 text-white shadow-sm shadow-primary-600/20 transition-all active:scale-95">
+                <!-- Admin Only: Tạo môn bằng file HTML -->
+                <button type="button" data-action="open-html-subject" class="admin-only hidden px-3 py-2 rounded-xl text-sm font-semibold flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm shadow-emerald-600/20 transition-all active:scale-95" title="Tạo môn học chạy trực tiếp file .HTML">
+                    <i class="fa-solid fa-file-code"></i>
+                    <span class="hidden lg:inline">Tạo môn HTML</span>
+                </button>
+
+                <!-- Admin Only: Tải đề trắc nghiệm chuẩn -->
+                <button type="button" data-action="open-upload" class="admin-only hidden px-3 py-2 rounded-xl text-sm font-semibold flex items-center gap-2 bg-primary-600 hover:bg-primary-700 text-white shadow-sm shadow-primary-600/20 transition-all active:scale-95" title="Nạp câu hỏi vào môn học chuẩn">
                     <i class="fa-solid fa-cloud-arrow-up"></i>
-                    <span class="hidden sm:inline">Tải đề lên</span>
+                    <span class="hidden sm:inline">Nạp câu hỏi</span>
                 </button>
 
                 <button type="button" id="nav-history" data-action="nav-history" class="nav-btn px-3 py-2 rounded-xl text-sm font-medium flex items-center gap-2 text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800 transition-all">
@@ -94,7 +100,7 @@
                 <!-- Admin Only: Quản lý thành viên -->
                 <button type="button" id="nav-users" data-action="nav-users" class="admin-only hidden nav-btn px-3 py-2 rounded-xl text-sm font-medium flex items-center gap-2 text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800 transition-all" title="Quản lý thành viên">
                     <i class="fa-solid fa-users-gear"></i>
-                    <span class="hidden lg:inline">Thành viên</span>
+                    <span class="hidden xl:inline">Thành viên</span>
                 </button>
 
                 <!-- Admin Only: Sao lưu & Khôi phục -->
@@ -219,7 +225,7 @@
             </form>
 
             <div class="mt-6 pt-4 border-t border-slate-100 dark:border-slate-800 text-center text-[11px] text-slate-400 leading-relaxed">
-                Dữ liệu tài khoản, ngân hàng đề thi và lịch sử điểm số được đồng bộ tự động qua <strong>Firebase Cloud</strong> trên mọi thiết bị.
+                Dữ liệu tài khoản, ngân hàng đề thi và ứng dụng HTML được đồng bộ tự động qua <strong>Firebase Cloud</strong>.
             </div>
         </div>
     </div>
@@ -227,11 +233,80 @@
     <!-- ==================== THÔNG BÁO TOAST ==================== -->
     <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
 
-    <!-- ==================== MODAL: THÊM / SỬA MÔN HỌC (ADMIN) ==================== -->
+    <!-- ==================== MODAL 1: TẠO / SỬA MÔN HỌC BẰNG FILE .HTML (CHẠY TRỰC TIẾP) ==================== -->
+    <div id="html-subject-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 overflow-y-auto">
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-2xl w-full p-6 shadow-2xl my-auto fade-in">
+            <div class="flex items-center justify-between mb-5">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-emerald-100 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+                        <i class="fa-solid fa-file-code text-lg"></i>
+                    </div>
+                    <div>
+                        <h3 id="html-subject-modal-title" class="text-lg font-bold text-slate-900 dark:text-white">Tạo môn học bằng file .HTML</h3>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">Không cần phân tích câu hỏi — tải lên là chạy nguyên vẹn giao diện file HTML của bạn</p>
+                    </div>
+                </div>
+                <button type="button" data-close-modal="html-subject-modal" class="w-8 h-8 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <form id="html-subject-form" class="space-y-4">
+                <input type="hidden" id="html-sub-id">
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium mb-1.5 text-slate-700 dark:text-slate-300">Tên môn học / Tên đề <span class="text-rose-500">*</span></label>
+                        <input type="text" id="html-sub-name" required placeholder="Ví dụ: Đề thi thử Vật Lý HTML..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 focus:ring-2 focus:ring-emerald-500 outline-none text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium mb-1.5 text-slate-700 dark:text-slate-300">Mô tả ngắn</label>
+                        <input type="text" id="html-sub-desc" placeholder="Ghi chú về đề thi HTML này..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 focus:ring-2 focus:ring-emerald-500 outline-none text-sm">
+                    </div>
+                </div>
+
+                <!-- Chọn file HTML trực tiếp -->
+                <div>
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                        <label class="block text-sm font-medium text-slate-700 dark:text-slate-300">File .HTML / .HTM chạy trực tiếp <span class="text-rose-500">*</span></label>
+                        <label class="cursor-pointer px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white flex items-center gap-1.5 shadow-sm transition-colors">
+                            <i class="fa-solid fa-folder-open"></i>
+                            <span>Chọn file .HTML từ máy</span>
+                            <input type="file" id="html-sub-file-input" accept=".html,.htm" class="hidden">
+                        </label>
+                    </div>
+
+                    <div id="html-sub-file-status" class="mb-2 px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-xs text-slate-600 dark:text-slate-300 flex items-center justify-between">
+                        <span><i class="fa-regular fa-file-code text-emerald-500 mr-1.5"></i>Chưa chọn file nào (bạn có thể chọn file hoặc dán mã HTML bên dưới)</span>
+                        <span id="html-sub-size-badge" class="font-mono text-[11px] text-slate-400">0 KB</span>
+                    </div>
+
+                    <textarea id="html-sub-code" rows="7" required placeholder="<!DOCTYPE html>&#10;<html>&#10;  ... Mã nguồn file .html của bạn sẽ tự động nạp vào đây sau khi chọn file ...&#10;</html>" class="w-full p-3.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 font-mono text-xs leading-relaxed focus:ring-2 focus:ring-emerald-500 outline-none"></textarea>
+                    <p class="text-[11px] text-slate-400 mt-1">
+                        <i class="fa-solid fa-circle-info text-emerald-500 mr-1"></i> Toàn bộ HTML, CSS và JavaScript bên trong file sẽ được giữ nguyên 100% và chạy trực tiếp khi học viên mở môn này. (Khuyến nghị dung lượng file dưới 900 KB để đồng bộ Cloud mượt nhất).
+                    </p>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium mb-1.5 text-slate-700 dark:text-slate-300">Màu sắc thẻ môn học</label>
+                    <div id="html-subject-colors-grid" class="flex flex-wrap gap-2"></div>
+                </div>
+
+                <div class="pt-3 flex justify-end gap-2.5 border-t border-slate-100 dark:border-slate-800">
+                    <button type="button" data-close-modal="html-subject-modal" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">Hủy</button>
+                    <button type="submit" id="btn-save-html-subject" class="px-5 py-2.5 rounded-xl text-sm font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm flex items-center gap-2">
+                        <i class="fa-solid fa-cloud-arrow-up"></i> Lưu &amp; Xuất bản môn HTML
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL 2: THÊM / SỬA MÔN HỌC TRẮC NGHIỆM CHUẨN (ADMIN) ==================== -->
     <div id="subject-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 overflow-y-auto">
         <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl my-auto fade-in">
             <div class="flex items-center justify-between mb-5">
-                <h3 id="subject-modal-title" class="text-lg font-bold text-slate-900 dark:text-white">Thêm môn học mới</h3>
+                <h3 id="subject-modal-title" class="text-lg font-bold text-slate-900 dark:text-white">Thêm môn học chuẩn</h3>
                 <button type="button" data-close-modal="subject-modal" class="w-8 h-8 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center">
                     <i class="fa-solid fa-xmark"></i>
                 </button>
@@ -266,18 +341,17 @@
         </div>
     </div>
 
-    <!-- ==================== MODAL: TẢI ĐỀ TRẮC NGHIỆM LÊN (ADMIN) ==================== -->
+    <!-- ==================== MODAL 3: NẠP CÂU HỎI VÀO MÔN HỌC CHUẨN (ADMIN) ==================== -->
     <div id="upload-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-3 sm:p-5 overflow-y-auto">
         <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-5xl w-full my-auto shadow-2xl flex flex-col max-h-[92vh] fade-in">
-            <!-- Header -->
             <div class="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between shrink-0">
                 <div class="flex items-center gap-3">
                     <div class="w-10 h-10 rounded-xl bg-primary-100 dark:bg-primary-900/40 text-primary-600 dark:text-primary-400 flex items-center justify-center">
                         <i class="fa-solid fa-file-arrow-up text-lg"></i>
                     </div>
                     <div>
-                        <h3 class="text-lg font-bold text-slate-900 dark:text-white">Tải đề trắc nghiệm lên môn học</h3>
-                        <p class="text-xs text-slate-500 dark:text-slate-400">Hỗ trợ file .HTML, .HTM, .TXT, .CSV, .JSON — tự động đồng bộ cho mọi thành viên</p>
+                        <h3 class="text-lg font-bold text-slate-900 dark:text-white">Nạp câu hỏi vào môn học chuẩn</h3>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">Hỗ trợ file .TXT, .CSV, .JSON hoặc dán văn bản câu hỏi (Câu 1: ... A. B. C. D.)</p>
                     </div>
                 </div>
                 <button type="button" data-close-modal="upload-modal" class="w-8 h-8 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center">
@@ -285,7 +359,6 @@
                 </button>
             </div>
 
-            <!-- Body -->
             <div class="p-6 overflow-y-auto space-y-5 flex-1">
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
@@ -302,47 +375,40 @@
                 </div>
 
                 <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-                    <!-- Cột trái: Nhập liệu -->
                     <div class="lg:col-span-7 space-y-3">
                         <div class="flex flex-wrap items-center justify-between gap-2">
-                            <span class="text-sm font-semibold text-slate-700 dark:text-slate-200">1. Chọn file (.html, .txt...) hoặc dán nội dung đề</span>
+                            <span class="text-sm font-semibold text-slate-700 dark:text-slate-200">1. Chọn file (.txt, .csv, .json) hoặc dán câu hỏi</span>
                             <label class="cursor-pointer px-3 py-1.5 rounded-lg text-xs font-semibold bg-primary-50 hover:bg-primary-100 dark:bg-primary-900/40 dark:hover:bg-primary-900/60 text-primary-700 dark:text-primary-300 flex items-center gap-1.5 transition-colors">
                                 <i class="fa-solid fa-folder-open"></i>
-                                <span>Chọn file (.html, .htm, .txt, .csv, .json)</span>
-                                <input type="file" id="upload-file-input" accept=".html,.htm,.txt,.csv,.json" class="hidden">
+                                <span>Chọn file (.txt, .csv, .json)</span>
+                                <input type="file" id="upload-file-input" accept=".txt,.csv,.json" class="hidden">
                             </label>
                         </div>
 
                         <div id="upload-dropzone" class="relative rounded-xl transition-all">
-                            <textarea id="upload-raw-text" rows="10" placeholder="Kéo thả file .HTML / .TXT vào đây, hoặc dán mã nguồn HTML / văn bản câu hỏi...&#10;&#10;Hỗ trợ tự động nhận diện từ HTML &amp; Văn bản:&#10;- Thẻ <p>, <div>, <li>, <tr>, <br> (file xuất từ Word, Azota, VietJack...)&#10;- Đáp án đúng in đậm <b>B. Hà Nội</b>, gạch chân <u>, tô sáng <mark>, màu chữ đỏ/xanh hoặc dấu *B. / Đáp án: B" class="w-full p-3.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 font-mono text-xs leading-relaxed focus:ring-2 focus:ring-primary-500 outline-none"></textarea>
+                            <textarea id="upload-raw-text" rows="10" placeholder="Dán nội dung câu hỏi theo định dạng chuẩn:&#10;&#10;Câu 1: Thủ đô của Việt Nam là gì?&#10;A. TP. Hồ Chí Minh&#10;*B. Hà Nội&#10;C. Đà Nẵng&#10;D. Hải Phòng&#10;Giải thích: Hà Nội là thủ đô của Việt Nam." class="w-full p-3.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 font-mono text-xs leading-relaxed focus:ring-2 focus:ring-primary-500 outline-none"></textarea>
                         </div>
 
-                        <!-- Hướng dẫn & Nút tải mẫu -->
                         <div class="p-3.5 rounded-xl bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/50 text-xs space-y-2">
                             <div class="flex flex-wrap items-center justify-between gap-2">
                                 <span class="font-semibold text-amber-800 dark:text-amber-300 flex items-center gap-1.5">
-                                    <i class="fa-solid fa-circle-info"></i> Định dạng hỗ trợ tự động nhận diện:
+                                    <i class="fa-solid fa-circle-info"></i> Cú pháp văn bản chuẩn:
                                 </span>
                                 <div class="flex flex-wrap gap-1.5">
                                     <button type="button" data-action="fill-sample" class="px-2.5 py-1 rounded bg-amber-200/80 hover:bg-amber-200 dark:bg-amber-800/60 dark:hover:bg-amber-800 text-amber-900 dark:text-amber-200 font-medium transition-colors">Chèn mẫu thử</button>
-                                    <button type="button" data-action="dl-sample-html" class="px-2.5 py-1 rounded bg-primary-600 hover:bg-primary-700 text-white font-medium transition-colors">Tải file mẫu .HTML</button>
                                     <button type="button" data-action="dl-sample-txt" class="px-2.5 py-1 rounded bg-white dark:bg-slate-800 border border-amber-300 dark:border-amber-700 text-amber-800 dark:text-amber-300 font-medium hover:bg-amber-50 transition-colors">Tải file mẫu .TXT</button>
                                 </div>
                             </div>
-                            <ul class="list-disc list-inside text-amber-900/80 dark:text-amber-200/80 space-y-0.5">
-                                <li><strong>File HTML (.html, .htm):</strong> Bóc tách sạch thẻ <code>&lt;p&gt;</code>, <code>&lt;div&gt;</code>, <code>&lt;li&gt;</code>, <code>&lt;tr&gt;</code>, <code>data-correct="true"</code>, <code>class="correct"</code> hoặc JSON đề thi.</li>
-                                <li><strong>Tự nhận diện đáp án đúng từ HTML:</strong> Phương án có thẻ <code>&lt;b&gt;</code>, <code>&lt;strong&gt;</code>, <code>&lt;u&gt;</code>, <code>&lt;mark&gt;</code>, màu chữ nổi bật hoặc nền tô sáng (highlight).</li>
-                                <li><strong>Cú pháp văn bản chuẩn:</strong> <code>Câu 1:</code>, đáp án <code>A.</code> <code>B.</code> <code>C.</code> <code>D.</code>, đánh dấu <code>*B.</code> hoặc dòng <code>Đáp án: B</code> và <code>Giải thích: ...</code>.</li>
-                            </ul>
+                            <p class="text-amber-900/80 dark:text-amber-200/80">
+                                Bắt đầu mỗi câu bằng <code>Câu 1:</code>, các phương án <code>A.</code> <code>B.</code> <code>C.</code> <code>D.</code>, đánh dấu đáp án đúng bằng dấu sao <code>*B.</code> hoặc dòng <code>Đáp án: B</code>. (Nếu bạn có file web <code>.html</code> hoàn chỉnh, hãy dùng nút <strong>Tạo môn HTML</strong> để chạy trực tiếp file đó).
+                            </p>
                         </div>
                     </div>
 
-                    <!-- Cột phải: Live Preview -->
                     <div class="lg:col-span-5 flex flex-col border border-slate-200 dark:border-slate-800 rounded-xl bg-slate-50/50 dark:bg-slate-800/30 overflow-hidden">
                         <div class="px-3.5 py-2.5 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-800/80 flex items-center justify-between">
                             <span class="text-xs font-semibold text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
-                                <i class="fa-solid fa-eye text-emerald-500"></i>
-                                Xem trước (Live Preview)
+                                <i class="fa-solid fa-eye text-emerald-500"></i> Xem trước (Live Preview)
                             </span>
                             <div class="flex items-center gap-1.5">
                                 <span id="preview-valid-badge" class="px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300">0 hợp lệ</span>
@@ -359,7 +425,6 @@
                 </div>
             </div>
 
-            <!-- Footer -->
             <div class="px-6 py-4 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between shrink-0 bg-slate-50/50 dark:bg-slate-900/50 rounded-b-2xl">
                 <span id="upload-status-text" class="text-xs text-slate-500 dark:text-slate-400">Sẵn sàng nhận diện dữ liệu</span>
                 <div class="flex gap-2.5">
@@ -373,7 +438,7 @@
         </div>
     </div>
 
-    <!-- ==================== MODAL: THÊM / SỬA CÂU HỎI THỦ CÔNG (ADMIN) ==================== -->
+    <!-- ==================== MODAL 4: THÊM / SỬA CÂU HỎI THỦ CÔNG (ADMIN) ==================== -->
     <div id="question-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 overflow-y-auto">
         <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-xl w-full p-6 shadow-2xl my-auto fade-in">
             <div class="flex items-center justify-between mb-4">
@@ -423,7 +488,7 @@
         </div>
     </div>
 
-    <!-- ==================== MODAL: TÙY CHỌN BẮT ĐẦU LÀM BÀI ==================== -->
+    <!-- ==================== MODAL 5: TÙY CHỌN BẮT ĐẦU LÀM BÀI (MÔN CHUẨN) ==================== -->
     <div id="quiz-setup-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
         <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl fade-in">
             <div class="flex items-center justify-between mb-4">
@@ -501,7 +566,7 @@
         </div>
     </div>
 
-    <!-- ==================== MODAL: SAO LƯU & KHÔI PHỤC DỮ LIỆU (ADMIN) ==================== -->
+    <!-- ==================== MODAL 6: SAO LƯU & KHÔI PHỤC DỮ LIỆU (ADMIN) ==================== -->
     <div id="backup-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
         <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl fade-in">
             <div class="flex items-center justify-between mb-4">
@@ -511,7 +576,7 @@
                 </button>
             </div>
             <p class="text-xs text-slate-500 dark:text-slate-400 mb-4 leading-relaxed">
-                Xuất toàn bộ ngân hàng môn học &amp; câu hỏi ra file <strong>.JSON</strong> để lưu trữ dự phòng hoặc nạp lại lên đám mây Firebase.
+                Xuất toàn bộ môn học, câu hỏi và ứng dụng HTML ra file <strong>.JSON</strong> để dự phòng hoặc nạp lại lên đám mây Firebase.
             </p>
             <div class="space-y-3">
                 <button type="button" data-action="export-backup" class="w-full p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-primary-500 bg-slate-50/50 dark:bg-slate-800/50 flex items-center gap-3 text-left transition-all">
@@ -545,7 +610,7 @@
         </div>
     </div>
 
-    <!-- ==================== MODAL: XÁC NHẬN TÙY CHỈNH ==================== -->
+    <!-- ==================== MODAL 7: XÁC NHẬN TÙY CHỈNH ==================== -->
     <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
         <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-sm w-full p-6 shadow-2xl fade-in">
             <div class="flex items-center gap-3 mb-3">
@@ -562,7 +627,7 @@
         </div>
     </div>
 
-    <!-- ==================== JAVASCRIPT APPLICATION (FIREBASE CLOUD INTEGRATED) ==================== -->
+    <!-- ==================== JAVASCRIPT APPLICATION (FIREBASE CLOUD + DIRECT HTML RUNNER) ==================== -->
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
         import {
@@ -609,7 +674,7 @@
         }
 
         /**
-         * 1. LỚP SAFESTORAGE (Chỉ lưu giao diện Sáng/Tối cục bộ)
+         * 1. LỚP SAFESTORAGE (Lưu giao diện Sáng/Tối cục bộ)
          */
         class SafeStorage {
             constructor() {
@@ -652,6 +717,7 @@
         const DEFAULT_SUBJECTS = [
             {
                 id: 'sub-toan',
+                type: 'standard',
                 name: 'Toán Học',
                 description: 'Đại số, Giải tích & Hình học không gian THPT',
                 icon: 'fa-calculator',
@@ -697,6 +763,7 @@
             },
             {
                 id: 'sub-anh',
+                type: 'standard',
                 name: 'Tiếng Anh',
                 description: 'Ngữ pháp, Từ vựng & Cấu trúc câu trọng tâm',
                 icon: 'fa-language',
@@ -742,6 +809,7 @@
             },
             {
                 id: 'sub-su',
+                type: 'standard',
                 name: 'Lịch Sử',
                 description: 'Lịch sử Việt Nam & Lịch sử Thế giới hiện đại',
                 icon: 'fa-landmark',
@@ -787,6 +855,7 @@
             },
             {
                 id: 'sub-tin',
+                type: 'standard',
                 name: 'Tin Học',
                 description: 'Khoa học máy tính, Lập trình & Mạng máy tính',
                 icon: 'fa-laptop-code',
@@ -847,7 +916,7 @@
         ];
 
         /**
-         * 3. BỘ ĐIỀU KHIỂN CHÍNH CỦA ỨNG DỤNG (ĐỒNG BỘ FIREBASE CLOUD)
+         * 3. BỘ ĐIỀU KHIỂN CHÍNH CỦA ỨNG DỤNG
          */
         const app = {
             users: [],
@@ -859,12 +928,13 @@
             parsedValidQuestions: [],
             selectedModalIcon: 'fa-book-open',
             selectedModalColor: 'indigo',
+            selectedHtmlSubColor: 'emerald',
+            uploadedHtmlFileName: '',
             searchQuery: '',
             filterStatus: 'all',
             lastResult: null,
             confirmCallback: null,
             unsubSharedSubjects: null,
-            unsubUserProfile: null,
 
             quizState: {
                 subjectId: null,
@@ -884,6 +954,7 @@
             init() {
                 this.loadTheme();
                 this.renderSubjectModalPickers();
+                this.renderHtmlSubjectColorPickers();
                 this.bindEvents();
                 this.initFirebaseAuthListener();
             },
@@ -891,21 +962,15 @@
             /* ==================== LẮNG NGHE XÁC THỰC & ĐỒNG BỘ FIRESTORE ==================== */
             initFirebaseAuthListener() {
                 onAuthStateChanged(auth, async (fbUser) => {
-                    // Hủy listener cũ nếu có
                     if (this.unsubSharedSubjects) {
                         this.unsubSharedSubjects();
                         this.unsubSharedSubjects = null;
-                    }
-                    if (this.unsubUserProfile) {
-                        this.unsubUserProfile();
-                        this.unsubUserProfile = null;
                     }
 
                     if (!fbUser) {
                         this.currentUser = null;
                         this.subjects = [];
                         this.history = [];
-                        this.users = [];
                         this.checkAuthAndRender();
                         return;
                     }
@@ -913,7 +978,6 @@
                     const uname = emailToUsername(fbUser.email);
                     const isAdminUser = uname === ADMIN_USERNAME;
 
-                    // 1. Nạp hồ sơ & lịch sử cá nhân từ users/{uid}
                     const userRef = doc(db, 'users', fbUser.uid);
                     try {
                         const userSnap = await getDoc(userRef);
@@ -940,9 +1004,6 @@
                             };
                             this.history = Array.isArray(data.history) ? data.history : [];
                         }
-
-                        // Nếu là Admin, đồng bộ thêm vào danh sách thành viên tổng hợp (shared_data/members_directory)
-                        await this.syncMemberToDirectory(this.currentUser);
                     } catch (err) {
                         console.error('Lỗi tải hồ sơ người dùng:', err);
                         this.currentUser = {
@@ -955,7 +1016,6 @@
                         this.history = [];
                     }
 
-                    // 2. Lắng nghe realtime kho môn học & câu hỏi dùng chung (shared_data/subjects_bank)
                     const bankRef = doc(db, 'shared_data', 'subjects_bank');
                     let firstLoadDone = false;
 
@@ -973,11 +1033,6 @@
                         } else {
                             const data = docSnap.data();
                             this.subjects = Array.isArray(data.subjects) ? data.subjects : [];
-                        }
-
-                        // Nạp danh sách thành viên nếu là Admin
-                        if (this.isAdmin()) {
-                            await this.loadMembersDirectory();
                         }
 
                         if (!firstLoadDone) {
@@ -1000,41 +1055,6 @@
                 });
             },
 
-            async syncMemberToDirectory(userObj) {
-                if (!this.isAdmin()) return;
-                try {
-                    const dirRef = doc(db, 'shared_data', 'members_directory');
-                    const snap = await getDoc(dirRef);
-                    let list = snap.exists() && Array.isArray(snap.data().members) ? snap.data().members : [];
-                    const idx = list.findIndex(m => m.username === userObj.username);
-                    if (idx === -1) {
-                        list.unshift({
-                            username: userObj.username,
-                            fullName: userObj.fullName,
-                            role: userObj.role,
-                            createdAt: userObj.createdAt
-                        });
-                        await setDoc(dirRef, { members: list });
-                    }
-                    this.users = list;
-                } catch (e) { /* Bỏ qua nếu chưa có quyền */ }
-            },
-
-            async loadMembersDirectory() {
-                if (!this.isAdmin()) return;
-                try {
-                    const dirRef = doc(db, 'shared_data', 'members_directory');
-                    const snap = await getDoc(dirRef);
-                    if (snap.exists() && Array.isArray(snap.data().members)) {
-                        this.users = snap.data().members;
-                    } else {
-                        this.users = [this.currentUser];
-                    }
-                } catch (e) {
-                    this.users = [this.currentUser];
-                }
-            },
-
             async saveSubjects() {
                 if (!this.requireAdmin()) return;
                 try {
@@ -1045,7 +1065,7 @@
                     });
                 } catch (err) {
                     console.error('Lỗi lưu môn học lên Cloud:', err);
-                    this.showToast('Không thể lưu dữ liệu lên Cloud. Kiểm tra Quy tắc (Rules) trên Firebase!', 'error');
+                    this.showToast('Không thể lưu lên Cloud (kiểm tra kích thước file < 900KB hoặc Rules Firebase)!', 'error');
                 }
             },
 
@@ -1063,7 +1083,6 @@
                     }, { merge: true });
                 } catch (err) {
                     console.error('Lỗi lưu lịch sử lên Cloud:', err);
-                    this.showToast('Không thể lưu lịch sử lên Cloud!', 'error');
                 }
             },
 
@@ -1096,6 +1115,13 @@
                         return;
                     }
 
+                    const htmlColorBtn = e.target.closest('[data-pick-html-color]');
+                    if (htmlColorBtn) {
+                        this.selectedHtmlSubColor = htmlColorBtn.getAttribute('data-pick-html-color');
+                        this.renderHtmlSubjectColorPickers();
+                        return;
+                    }
+
                     const actionEl = e.target.closest('[data-action]');
                     if (!actionEl) return;
 
@@ -1107,6 +1133,9 @@
                         case 'nav-dashboard': this.navigate('dashboard'); break;
                         case 'nav-history': this.navigate('history'); break;
                         case 'nav-users': this.navigate('users'); break;
+                        case 'open-html-subject': this.openHtmlSubjectModal(subjectId || null); break;
+                        case 'run-html-subject': this.navigate('run-html', { subjectId }); break;
+                        case 'download-raw-html-subject': this.downloadRawHtmlSubject(subjectId); break;
                         case 'open-upload': this.openUploadModal(subjectId || null); break;
                         case 'open-backup': this.openBackupModal(); break;
                         case 'toggle-theme': this.toggleTheme(); break;
@@ -1124,7 +1153,6 @@
                         case 'delete-question': this.deleteQuestion(questionId); break;
                         case 'delete-all-questions': this.deleteAllQuestionsOfSubject(); break;
                         case 'fill-sample': this.fillSampleFormat(); break;
-                        case 'dl-sample-html': this.downloadSampleHtml(); break;
                         case 'dl-sample-txt': this.downloadSampleTxt(); break;
                         case 'confirm-upload': this.confirmUploadQuestions(); break;
                         case 'start-quiz': this.startQuiz(); break;
@@ -1147,13 +1175,47 @@
                         case 'export-backup': this.exportAllData(); break;
                         case 'reset-sample': this.resetToDefaultSample(); break;
                         case 'clear-history': this.clearUserHistory(); break;
+                        case 'fullscreen-html-frame': this.toggleHtmlIframeFullscreen(); break;
                     }
                 });
 
                 document.getElementById('login-form').addEventListener('submit', (e) => this.handleLogin(e));
                 document.getElementById('register-form').addEventListener('submit', (e) => this.handleRegister(e));
+                document.getElementById('html-subject-form').addEventListener('submit', (e) => this.saveHtmlSubject(e));
                 document.getElementById('subject-form').addEventListener('submit', (e) => this.saveSubject(e));
                 document.getElementById('question-form').addEventListener('submit', (e) => this.saveQuestion(e));
+
+                // Chọn file HTML trực tiếp để tạo môn học
+                document.getElementById('html-sub-file-input').addEventListener('change', (e) => {
+                    const file = e.target.files ? e.target.files[0] : null;
+                    if (!file) return;
+                    const reader = new FileReader();
+                    reader.onload = (ev) => {
+                        const content = ev.target.result || '';
+                        document.getElementById('html-sub-code').value = content;
+                        this.uploadedHtmlFileName = file.name;
+                        const sizeKb = (new Blob([content]).size / 1024).toFixed(1);
+                        document.getElementById('html-sub-size-badge').textContent = `${sizeKb} KB`;
+                        document.getElementById('html-sub-file-status').innerHTML = `
+                            <span class="text-emerald-700 dark:text-emerald-300 font-semibold">
+                                <i class="fa-solid fa-circle-check mr-1.5"></i>Đã nạp file: ${this.escapeHtml(file.name)}
+                            </span>
+                            <span class="font-mono text-[11px] font-bold text-emerald-600">${sizeKb} KB</span>
+                        `;
+                        // Tự điền tên môn học theo tên file nếu ô tên còn trống
+                        const nameInput = document.getElementById('html-sub-name');
+                        if (!nameInput.value.trim()) {
+                            nameInput.value = file.name.replace(/\.html?$/i, '');
+                        }
+                        this.showToast(`Đã nạp file "${file.name}" (${sizeKb} KB) sẵn sàng chạy!`, 'success');
+                    };
+                    reader.readAsText(file, 'UTF-8');
+                });
+
+                document.getElementById('html-sub-code').addEventListener('input', (e) => {
+                    const sizeKb = (new Blob([e.target.value]).size / 1024).toFixed(1);
+                    document.getElementById('html-sub-size-badge').textContent = `${sizeKb} KB`;
+                });
 
                 document.querySelectorAll('input[name="quiz-mode"]').forEach(radio => {
                     radio.addEventListener('change', () => this.toggleTimerInput());
@@ -1416,6 +1478,7 @@
                 switch (view) {
                     case 'dashboard': this.renderDashboard(); break;
                     case 'manage-questions': this.renderManageQuestions(); break;
+                    case 'run-html': this.renderRunHtmlSubjectView(); break;
                     case 'quiz': this.renderQuizView(); break;
                     case 'result': this.renderResultView(); break;
                     case 'history': this.renderHistoryView(); break;
@@ -1427,16 +1490,19 @@
             renderDashboard() {
                 const container = document.getElementById('main-container');
                 const isAdmin = this.isAdmin();
-                const totalQuestions = this.subjects.reduce((sum, s) => sum + (s.questions ? s.questions.length : 0), 0);
+                const totalQuestions = this.subjects.reduce((sum, s) => sum + (s.type !== 'html-app' && s.questions ? s.questions.length : 0), 0);
+                const htmlAppsCount = this.subjects.filter(s => s.type === 'html-app').length;
 
                 const keyword = this.searchQuery.trim().toLowerCase();
                 const filteredSubjects = this.subjects.filter(sub => {
                     const matchText = !keyword ||
                         sub.name.toLowerCase().includes(keyword) ||
                         (sub.description && sub.description.toLowerCase().includes(keyword));
+                    const isHtmlApp = sub.type === 'html-app';
                     const qLen = sub.questions ? sub.questions.length : 0;
-                    if (this.filterStatus === 'has-q') return matchText && qLen > 0;
-                    if (this.filterStatus === 'empty') return matchText && qLen === 0;
+                    if (this.filterStatus === 'html-app') return matchText && isHtmlApp;
+                    if (this.filterStatus === 'has-q') return matchText && !isHtmlApp && qLen > 0;
+                    if (this.filterStatus === 'empty') return matchText && !isHtmlApp && qLen === 0;
                     return matchText;
                 });
 
@@ -1448,7 +1514,60 @@
                        </div>`
                     : filteredSubjects.map(sub => {
                         const c = SUBJECT_COLORS[sub.color] || SUBJECT_COLORS.indigo;
+                        const isHtmlApp = sub.type === 'html-app';
                         const qCount = sub.questions ? sub.questions.length : 0;
+
+                        if (isHtmlApp) {
+                            return `
+                                <div class="group bg-white dark:bg-slate-900 border-2 border-emerald-200/80 dark:border-emerald-900/60 hover:border-emerald-500 rounded-2xl p-5 shadow-sm hover:shadow-md transition-all flex flex-col justify-between fade-in">
+                                    <div>
+                                        <div class="flex items-start justify-between gap-3">
+                                            <div class="w-12 h-12 rounded-2xl ${c.bg} ${c.text} flex items-center justify-center text-xl shrink-0">
+                                                <i class="fa-solid fa-file-code"></i>
+                                            </div>
+                                            <div class="flex items-center gap-1.5">
+                                                <span class="px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-emerald-100 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300">
+                                                    <i class="fa-solid fa-globe mr-1"></i>Ứng dụng HTML
+                                                </span>
+                                                ${isAdmin ? `
+                                                    <button type="button" data-action="open-html-subject" data-subject-id="${this.escapeHtml(sub.id)}" title="Cập nhật file HTML" class="w-7 h-7 rounded-lg text-slate-400 hover:text-emerald-600 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center transition-colors">
+                                                        <i class="fa-solid fa-pen text-xs"></i>
+                                                    </button>
+                                                    <button type="button" data-action="delete-subject" data-subject-id="${this.escapeHtml(sub.id)}" title="Xóa môn học" class="w-7 h-7 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/50 flex items-center justify-center transition-colors">
+                                                        <i class="fa-solid fa-trash text-xs"></i>
+                                                    </button>
+                                                ` : ''}
+                                            </div>
+                                        </div>
+
+                                        <h3 class="font-bold text-lg text-slate-900 dark:text-white mt-4 group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors">
+                                            ${this.escapeHtml(sub.name)}
+                                        </h3>
+                                        <p class="text-xs text-slate-500 dark:text-slate-400 mt-1 line-clamp-2 min-h-[32px]">
+                                            ${this.escapeHtml(sub.description || 'Chạy trực tiếp giao diện bài tập/đề thi HTML')}
+                                        </p>
+                                    </div>
+
+                                    <div class="mt-5 pt-4 border-t border-slate-100 dark:border-slate-800 flex flex-col gap-2">
+                                        <button type="button" data-action="run-html-subject" data-subject-id="${this.escapeHtml(sub.id)}" class="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center justify-center gap-2 shadow-sm transition-all">
+                                            <i class="fa-solid fa-up-right-from-square"></i>
+                                            <span>Chạy bài thi HTML ngay</span>
+                                        </button>
+                                        ${isAdmin ? `
+                                            <div class="grid grid-cols-2 gap-1.5">
+                                                <button type="button" data-action="open-html-subject" data-subject-id="${this.escapeHtml(sub.id)}" class="py-2 px-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-semibold flex items-center justify-center gap-1 transition-colors">
+                                                    <i class="fa-solid fa-file-pen"></i> Đổi file HTML
+                                                </button>
+                                                <button type="button" data-action="download-raw-html-subject" data-subject-id="${this.escapeHtml(sub.id)}" class="py-2 px-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/50 dark:hover:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 text-[11px] font-semibold flex items-center justify-center gap-1 transition-colors">
+                                                    <i class="fa-solid fa-download"></i> Tải file gốc
+                                                </button>
+                                            </div>
+                                        ` : ''}
+                                    </div>
+                                </div>
+                            `;
+                        }
+
                         return `
                             <div class="group bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-primary-400 dark:hover:border-primary-600 rounded-2xl p-5 shadow-sm hover:shadow-md transition-all flex flex-col justify-between fade-in">
                                 <div>
@@ -1457,7 +1576,7 @@
                                             <i class="fa-solid ${this.escapeHtml(sub.icon || 'fa-book-open')}"></i>
                                         </div>
                                         <div class="flex items-center gap-1.5">
-                                            <span class="px-2.5 py-1 rounded-full text-xs font-bold ${qCount > 0 ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300' : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'}">
+                                            <span class="px-2.5 py-1 rounded-full text-xs font-bold ${qCount > 0 ? 'bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300' : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'}">
                                                 ${qCount} câu
                                             </span>
                                             ${isAdmin ? `
@@ -1489,8 +1608,8 @@
                                             <button type="button" data-action="manage-questions" data-subject-id="${this.escapeHtml(sub.id)}" title="Quản lý câu hỏi" class="py-2 px-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-semibold flex items-center justify-center gap-1 transition-colors">
                                                 <i class="fa-solid fa-list-check"></i> Câu hỏi
                                             </button>
-                                            <button type="button" data-action="open-upload" data-subject-id="${this.escapeHtml(sub.id)}" title="Tải đề lên môn này" class="py-2 px-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/50 dark:hover:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 text-[11px] font-semibold flex items-center justify-center gap-1 transition-colors">
-                                                <i class="fa-solid fa-cloud-arrow-up"></i> Tải lên
+                                            <button type="button" data-action="open-upload" data-subject-id="${this.escapeHtml(sub.id)}" title="Nạp câu hỏi vào môn này" class="py-2 px-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/50 dark:hover:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 text-[11px] font-semibold flex items-center justify-center gap-1 transition-colors">
+                                                <i class="fa-solid fa-cloud-arrow-up"></i> Nạp câu
                                             </button>
                                             <button type="button" data-action="export-subject-html" data-subject-id="${this.escapeHtml(sub.id)}" ${qCount === 0 ? 'disabled' : ''} title="Xuất đề ra file .HTML" class="py-2 px-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 disabled:opacity-40 disabled:pointer-events-none dark:bg-emerald-950/50 dark:hover:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 text-[11px] font-semibold flex items-center justify-center gap-1 transition-colors">
                                                 <i class="fa-solid fa-file-code"></i> Xuất HTML
@@ -1515,27 +1634,27 @@
                                 </h2>
                                 <p class="text-sm text-indigo-100 leading-relaxed">
                                     ${isAdmin
-                                        ? 'Mọi môn học và đề trắc nghiệm bạn cập nhật tại đây đều tự động đồng bộ tức thì tới tất cả thành viên truy cập web.'
-                                        : 'Chọn một môn học bên dưới để bắt đầu Thi thử tính giờ hoặc Luyện tập. Điểm số của bạn được lưu tự động trên đám mây.'}
+                                        ? 'Bạn có thể tạo môn học chuẩn hoặc tải trực tiếp file .HTML có sẵn để chạy nguyên vẹn giao diện cho tất cả thành viên.'
+                                        : 'Chọn một môn học hoặc ứng dụng HTML bên dưới để bắt đầu làm bài. Kết quả được đồng bộ tự động trên đám mây.'}
                                 </p>
                             </div>
                             <div class="flex flex-wrap gap-3 shrink-0">
-                                <div class="px-4 py-3 rounded-2xl bg-white/15 backdrop-blur-sm text-center min-w-[92px]">
+                                <div class="px-4 py-3 rounded-2xl bg-white/15 backdrop-blur-sm text-center min-w-[88px]">
                                     <div class="text-2xl font-extrabold">${this.subjects.length}</div>
-                                    <div class="text-[11px] text-indigo-100 font-medium">Môn học</div>
+                                    <div class="text-[11px] text-indigo-100 font-medium">Tổng môn</div>
                                 </div>
-                                <div class="px-4 py-3 rounded-2xl bg-white/15 backdrop-blur-sm text-center min-w-[92px]">
+                                <div class="px-4 py-3 rounded-2xl bg-white/15 backdrop-blur-sm text-center min-w-[88px]">
+                                    <div class="text-2xl font-extrabold">${htmlAppsCount}</div>
+                                    <div class="text-[11px] text-indigo-100 font-medium">Web HTML</div>
+                                </div>
+                                <div class="px-4 py-3 rounded-2xl bg-white/15 backdrop-blur-sm text-center min-w-[88px]">
                                     <div class="text-2xl font-extrabold">${totalQuestions}</div>
                                     <div class="text-[11px] text-indigo-100 font-medium">Câu hỏi</div>
-                                </div>
-                                <div class="px-4 py-3 rounded-2xl bg-white/15 backdrop-blur-sm text-center min-w-[92px]">
-                                    <div class="text-2xl font-extrabold">${this.history.length}</div>
-                                    <div class="text-[11px] text-indigo-100 font-medium">Lượt làm bài</div>
                                 </div>
                             </div>
                         </div>
 
-                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
                             <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 flex-1 max-w-2xl">
                                 <div class="relative flex-1">
                                     <i class="fa-solid fa-magnifying-glass text-slate-400 text-xs absolute left-3.5 top-1/2 -translate-y-1/2"></i>
@@ -1543,15 +1662,19 @@
                                 </div>
                                 <select id="dashboard-filter-select" class="px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-sm focus:ring-2 focus:ring-primary-500 outline-none">
                                     <option value="all" ${this.filterStatus === 'all' ? 'selected' : ''}>Tất cả môn học</option>
-                                    <option value="has-q" ${this.filterStatus === 'has-q' ? 'selected' : ''}>Đã có câu hỏi</option>
+                                    <option value="html-app" ${this.filterStatus === 'html-app' ? 'selected' : ''}>Môn chạy file .HTML</option>
+                                    <option value="has-q" ${this.filterStatus === 'has-q' ? 'selected' : ''}>Môn chuẩn (có câu hỏi)</option>
                                     <option value="empty" ${this.filterStatus === 'empty' ? 'selected' : ''}>Chưa có câu hỏi</option>
                                 </select>
                             </div>
 
                             ${isAdmin ? `
-                                <div class="flex items-center gap-2 shrink-0">
+                                <div class="flex flex-wrap items-center gap-2 shrink-0">
+                                    <button type="button" data-action="open-html-subject" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold flex items-center gap-2 shadow-sm transition-all">
+                                        <i class="fa-solid fa-file-code"></i> Tạo môn học bằng file .HTML
+                                    </button>
                                     <button type="button" data-action="open-add-subject" class="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-slate-800 dark:hover:bg-slate-700 text-white text-sm font-semibold flex items-center gap-2 shadow-sm transition-all">
-                                        <i class="fa-solid fa-plus"></i> Thêm môn học
+                                        <i class="fa-solid fa-plus"></i> Thêm môn chuẩn
                                     </button>
                                 </div>
                             ` : ''}
@@ -1586,7 +1709,203 @@
                 }
             },
 
-            /* ==================== QUẢN LÝ MÔN HỌC (ADMIN) ==================== */
+            /* ==================== TÍNH NĂNG MỚI: TẠO & CHẠY MÔN HỌC BẰNG FILE .HTML ==================== */
+            renderHtmlSubjectColorPickers() {
+                const colorGrid = document.getElementById('html-subject-colors-grid');
+                if (!colorGrid) return;
+                colorGrid.innerHTML = Object.entries(SUBJECT_COLORS).map(([key, val]) => {
+                    const active = this.selectedHtmlSubColor === key;
+                    return `
+                        <button type="button" data-pick-html-color="${key}" class="px-3 py-1.5 rounded-xl border text-xs font-semibold flex items-center gap-2 transition-all ${active ? 'border-slate-900 dark:border-white ring-2 ring-emerald-500/30 bg-slate-50 dark:bg-slate-800' : 'border-slate-200 dark:border-slate-700'}">
+                            <span class="w-3 h-3 rounded-full ${val.badge}"></span>
+                            <span>${val.name}</span>
+                        </button>
+                    `;
+                }).join('');
+            },
+
+            openHtmlSubjectModal(subjectId = null) {
+                if (!this.requireAdmin()) return;
+
+                const titleEl = document.getElementById('html-subject-modal-title');
+                const idInput = document.getElementById('html-sub-id');
+                const nameInput = document.getElementById('html-sub-name');
+                const descInput = document.getElementById('html-sub-desc');
+                const codeInput = document.getElementById('html-sub-code');
+                const fileInput = document.getElementById('html-sub-file-input');
+                const statusEl = document.getElementById('html-sub-file-status');
+                const sizeBadge = document.getElementById('html-sub-size-badge');
+
+                fileInput.value = '';
+                this.uploadedHtmlFileName = '';
+
+                if (subjectId) {
+                    const sub = this.subjects.find(s => s.id === subjectId && s.type === 'html-app');
+                    if (!sub) return;
+                    titleEl.textContent = 'Cập nhật môn học file .HTML';
+                    idInput.value = sub.id;
+                    nameInput.value = sub.name;
+                    descInput.value = sub.description || '';
+                    codeInput.value = sub.htmlContent || '';
+                    this.selectedHtmlSubColor = sub.color || 'emerald';
+                    const sizeKb = (new Blob([sub.htmlContent || '']).size / 1024).toFixed(1);
+                    sizeBadge.textContent = `${sizeKb} KB`;
+                    statusEl.innerHTML = `
+                        <span><i class="fa-solid fa-file-code text-emerald-500 mr-1.5"></i>Đang chỉnh sửa mã nguồn HTML hiện có</span>
+                        <span class="font-mono text-[11px] font-bold">${sizeKb} KB</span>
+                    `;
+                } else {
+                    titleEl.textContent = 'Tạo môn học bằng file .HTML';
+                    idInput.value = '';
+                    nameInput.value = '';
+                    descInput.value = '';
+                    codeInput.value = '';
+                    this.selectedHtmlSubColor = 'emerald';
+                    sizeBadge.textContent = '0 KB';
+                    statusEl.innerHTML = `
+                        <span><i class="fa-regular fa-file-code text-emerald-500 mr-1.5"></i>Chưa chọn file nào (bạn có thể chọn file hoặc dán mã HTML bên dưới)</span>
+                        <span id="html-sub-size-badge" class="font-mono text-[11px] text-slate-400">0 KB</span>
+                    `;
+                }
+
+                this.renderHtmlSubjectColorPickers();
+                this.openModal('html-subject-modal');
+            },
+
+            async saveHtmlSubject(e) {
+                e.preventDefault();
+                if (!this.requireAdmin()) return;
+
+                const id = document.getElementById('html-sub-id').value;
+                const name = document.getElementById('html-sub-name').value.trim();
+                const description = document.getElementById('html-sub-desc').value.trim();
+                const htmlContent = document.getElementById('html-sub-code').value.trim();
+
+                if (!name) {
+                    this.showToast('Vui lòng nhập tên môn học!', 'error');
+                    return;
+                }
+                if (!htmlContent) {
+                    this.showToast('Vui lòng chọn file .HTML hoặc dán mã HTML vào khung!', 'error');
+                    return;
+                }
+
+                const byteSize = new Blob([htmlContent]).size;
+                if (byteSize > 950 * 1024) {
+                    this.showToast('Dung lượng file HTML vượt quá 950 KB (giới hạn Cloud Firestore). Vui lòng rút gọn bớt ảnh/font nhúng!', 'error');
+                    return;
+                }
+
+                const btn = document.getElementById('btn-save-html-subject');
+                btn.disabled = true;
+                btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> Đang lưu lên Cloud...';
+
+                try {
+                    if (id) {
+                        const sub = this.subjects.find(s => s.id === id);
+                        if (sub) {
+                            sub.type = 'html-app';
+                            sub.name = name;
+                            sub.description = description;
+                            sub.color = this.selectedHtmlSubColor;
+                            sub.htmlContent = htmlContent;
+                            sub.fileName = this.uploadedHtmlFileName || sub.fileName || `${name}.html`;
+                        }
+                        this.showToast(`Đã cập nhật môn HTML "${name}" lên Cloud!`, 'success');
+                    } else {
+                        this.subjects.unshift({
+                            id: 'html-sub-' + Date.now(),
+                            type: 'html-app',
+                            name,
+                            description,
+                            icon: 'fa-file-code',
+                            color: this.selectedHtmlSubColor,
+                            fileName: this.uploadedHtmlFileName || `${name}.html`,
+                            htmlContent,
+                            questions: []
+                        });
+                        this.showToast(`Đã tạo môn HTML "${name}" và đồng bộ lên Cloud!`, 'success');
+                    }
+
+                    await this.saveSubjects();
+                    this.closeModal('html-subject-modal');
+                    this.renderDashboard();
+                } finally {
+                    btn.disabled = false;
+                    btn.innerHTML = '<i class="fa-solid fa-cloud-arrow-up"></i> Lưu &amp; Xuất bản môn HTML';
+                }
+            },
+
+            renderRunHtmlSubjectView() {
+                const container = document.getElementById('main-container');
+                const sub = this.subjects.find(s => s.id === this.selectedSubjectId && s.type === 'html-app');
+                if (!sub) {
+                    this.navigate('dashboard');
+                    return;
+                }
+
+                container.innerHTML = `
+                    <div class="space-y-4 fade-in">
+                        <!-- Thanh điều khiển phía trên khung chạy HTML -->
+                        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-3 shadow-sm">
+                            <div class="flex items-center gap-3">
+                                <button type="button" data-action="nav-dashboard" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-200 flex items-center gap-1.5 transition-colors">
+                                    <i class="fa-solid fa-arrow-left"></i> Quay lại môn học
+                                </button>
+                                <div>
+                                    <div class="flex items-center gap-2">
+                                        <h2 class="font-bold text-slate-900 dark:text-white text-sm sm:text-base">${this.escapeHtml(sub.name)}</h2>
+                                        <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 uppercase">HTML App</span>
+                                    </div>
+                                    ${sub.description ? `<p class="text-xs text-slate-500 dark:text-slate-400 hidden sm:block">${this.escapeHtml(sub.description)}</p>` : ''}
+                                </div>
+                            </div>
+
+                            <div class="flex items-center gap-2">
+                                ${this.isAdmin() ? `
+                                    <button type="button" data-action="open-html-subject" data-subject-id="${this.escapeHtml(sub.id)}" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold flex items-center gap-1.5">
+                                        <i class="fa-solid fa-pen"></i> Sửa file
+                                    </button>
+                                ` : ''}
+                                <button type="button" data-action="fullscreen-html-frame" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm">
+                                    <i class="fa-solid fa-expand"></i> Toàn màn hình
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Khung chạy trực tiếp file HTML -->
+                        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden shadow-md">
+                            <iframe id="html-subject-runner-frame" class="w-full border-0 bg-white" style="height: calc(100vh - 175px); min-height: 580px;" sandbox="allow-scripts allow-forms allow-modals allow-popups allow-same-origin"></iframe>
+                        </div>
+                    </div>
+                `;
+
+                const iframe = document.getElementById('html-subject-runner-frame');
+                if (iframe) {
+                    iframe.srcdoc = sub.htmlContent || '<h3>Không có nội dung HTML</h3>';
+                }
+            },
+
+            toggleHtmlIframeFullscreen() {
+                const iframe = document.getElementById('html-subject-runner-frame');
+                if (!iframe) return;
+                if (iframe.requestFullscreen) {
+                    iframe.requestFullscreen();
+                } else {
+                    this.showToast('Trình duyệt không hỗ trợ phóng to tự động!', 'info');
+                }
+            },
+
+            downloadRawHtmlSubject(subjectId) {
+                if (!this.requireAdmin()) return;
+                const sub = this.subjects.find(s => s.id === subjectId && s.type === 'html-app');
+                if (!sub || !sub.htmlContent) return;
+                const fname = sub.fileName || `${sub.name}.html`;
+                this.triggerDownloadFile(fname, sub.htmlContent, 'text/html;charset=utf-8');
+                this.showToast(`Đã tải xuống file "${fname}".`, 'success');
+            },
+
+            /* ==================== QUẢN LÝ MÔN HỌC CHUẨN (ADMIN) ==================== */
             renderSubjectModalPickers() {
                 const iconGrid = document.getElementById('subject-icons-grid');
                 if (iconGrid) {
@@ -1634,7 +1953,7 @@
                     this.selectedModalIcon = sub.icon || 'fa-book-open';
                     this.selectedModalColor = sub.color || 'indigo';
                 } else {
-                    titleEl.textContent = 'Thêm môn học mới';
+                    titleEl.textContent = 'Thêm môn học chuẩn';
                     idInput.value = '';
                     nameInput.value = '';
                     descInput.value = '';
@@ -1674,6 +1993,7 @@
                 } else {
                     this.subjects.push({
                         id: 'sub-' + Date.now(),
+                        type: 'standard',
                         name,
                         description,
                         defaultTime,
@@ -1696,7 +2016,7 @@
 
                 this.openConfirm(
                     'Xóa môn học',
-                    `Bạn có chắc chắn muốn xóa môn "${sub.name}" cùng toàn bộ ${sub.questions.length} câu hỏi bên trong không?`,
+                    `Bạn có chắc chắn muốn xóa môn "${sub.name}" khỏi hệ thống không?`,
                     async () => {
                         this.subjects = this.subjects.filter(s => s.id !== subjectId);
                         await this.saveSubjects();
@@ -1706,23 +2026,24 @@
                 );
             },
 
-            /* ==================== TẢI ĐỀ TRẮC NGHIỆM THÔNG MINH (.HTML, .TXT, .CSV, .JSON) ==================== */
+            /* ==================== NẠP CÂU HỎI VÀO MÔN HỌC CHUẨN ==================== */
             openUploadModal(preselectedSubjectId = null) {
                 if (!this.requireAdmin()) return;
 
-                if (this.subjects.length === 0) {
-                    this.showToast('Vui lòng tạo ít nhất 1 môn học trước khi tải đề lên!', 'warning');
+                const standardSubjects = this.subjects.filter(s => s.type !== 'html-app');
+                if (standardSubjects.length === 0) {
+                    this.showToast('Chưa có môn học chuẩn nào. Hãy bấm "Thêm môn chuẩn" trước!', 'warning');
                     return;
                 }
 
                 const select = document.getElementById('upload-subject-select');
-                select.innerHTML = this.subjects.map(s =>
+                select.innerHTML = standardSubjects.map(s =>
                     `<option value="${this.escapeHtml(s.id)}">${this.escapeHtml(s.name)} (${s.questions.length} câu hiện có)</option>`
                 ).join('');
 
-                if (preselectedSubjectId && this.subjects.some(s => s.id === preselectedSubjectId)) {
+                if (preselectedSubjectId && standardSubjects.some(s => s.id === preselectedSubjectId)) {
                     select.value = preselectedSubjectId;
-                } else if (this.selectedSubjectId && this.subjects.some(s => s.id === this.selectedSubjectId)) {
+                } else if (this.selectedSubjectId && standardSubjects.some(s => s.id === this.selectedSubjectId)) {
                     select.value = this.selectedSubjectId;
                 }
 
@@ -1745,80 +2066,25 @@
                     this.parseUploadPreview();
                     this.showToast(`Đã nạp nội dung từ file "${file.name}".`, 'info');
                 };
-                reader.onerror = () => {
-                    this.showToast('Không thể đọc file này, vui lòng kiểm tra lại!', 'error');
-                };
                 reader.readAsText(file, 'UTF-8');
             },
 
             fillSampleFormat() {
-                const sampleHtml = `<div class="question-block">
-  <p><strong>Câu 1:</strong> Đơn vị đo cường độ dòng điện trong hệ SI là gì?</p>
-  <p>A. Vôn (V)</p>
-  <p><b>B. Ampe (A)</b></p>
-  <p>C. Ôm (Ω)</p>
-  <p>D. Oát (W)</p>
-  <p><em>Giải thích: Ampe (ký hiệu A) là đơn vị cơ bản đo cường độ dòng điện.</em></p>
-</div>
+                document.getElementById('upload-raw-text').value = `Câu 1: Đơn vị đo cường độ dòng điện trong hệ SI là gì?
+A. Vôn (V)
+*B. Ampe (A)
+C. Ôm (Ω)
+D. Oát (W)
+Giải thích: Ampe (ký hiệu A) là đơn vị cơ bản đo cường độ dòng điện.
 
-<div class="question-block">
-  <p><strong>Câu 2:</strong> Hành tinh nào nằm gần Mặt Trời nhất trong Hệ Mặt Trời?</p>
-  <p>A. Sao Kim</p>
-  <p>B. Trái Đất</p>
-  <p style="color: #dc2626;">C. Sao Thủy</p>
-  <p>D. Sao Hỏa</p>
-  <p>Giải thích: Sao Thủy (Mercury) là hành tinh nhỏ nhất và gần Mặt Trời nhất.</p>
-</div>`;
-                document.getElementById('upload-raw-text').value = sampleHtml;
+Câu 2: Hành tinh nào nằm gần Mặt Trời nhất trong Hệ Mặt Trời?
+A. Sao Kim
+B. Trái Đất
+C. Sao Thủy
+D. Sao Hỏa
+Đáp án: C
+Giải thích: Sao Thủy (Mercury) là hành tinh nhỏ nhất và gần Mặt Trời nhất.`;
                 this.parseUploadPreview();
-            },
-
-            downloadSampleHtml() {
-                const sampleContent = `<!DOCTYPE html>
-<html lang="vi">
-<head>
-<meta charset="UTF-8">
-<title>Đề Trắc Nghiệm Mẫu - QuizMaster VN</title>
-<style>
-  body { font-family: Arial, sans-serif; line-height: 1.6; max-width: 800px; margin: 20px auto; padding: 0 16px; }
-  .question-item { margin-bottom: 20px; padding: 14px; border: 1px solid #ddd; border-radius: 8px; }
-  .correct { color: #059669; font-weight: bold; }
-</style>
-</head>
-<body>
-  <h1>ĐỀ TRẮC NGHIỆM MẪU ĐỊNH DẠNG HTML</h1>
-
-  <div class="question-item">
-    <p><strong>Câu 1:</strong> Thủ đô của nước Cộng hòa Xã hội Chủ nghĩa Việt Nam là thành phố nào?</p>
-    <p>A. Thành phố Hồ Chí Minh</p>
-    <p><b>B. Hà Nội</b></p>
-    <p>C. Đà Nẵng</p>
-    <p>D. Hải Phòng</p>
-    <p><em>Giải thích: Hà Nội là thủ đô của Việt Nam.</em></p>
-  </div>
-
-  <div class="question-item">
-    <p><strong>Câu 2:</strong> Nguyên tố hóa học nào có ký hiệu là O?</p>
-    <ul>
-      <li>A. Vàng</li>
-      <li>B. Bạc</li>
-      <li class="correct">C. Oxi</li>
-      <li>D. Sắt</li>
-    </ul>
-    <p>Giải thích: O là ký hiệu hóa học của nguyên tố Oxi (Oxygen).</p>
-  </div>
-
-  <div class="question-item" data-correct="D">
-    <p><strong>Câu 3:</strong> Trong hệ thập phân, kết quả của phép tính 15 × 4 bằng bao nhiêu?</p>
-    <p>A. 45</p>
-    <p>B. 50</p>
-    <p>C. 55</p>
-    <p>D. 60</p>
-    <p>Giải thích: 15 nhân 4 bằng 60.</p>
-  </div>
-</body>
-</html>`;
-                this.triggerDownloadFile('de-mau-trac-nghiem.html', sampleContent, 'text/html;charset=utf-8');
             },
 
             downloadSampleTxt() {
@@ -1863,7 +2129,6 @@ Giải thích: Thực hiện phép nhân trước: 8 × 2 = 16, sau đó 12 + 16
                 }
 
                 let parsedItems = [];
-
                 if (raw.startsWith('[') || raw.startsWith('{')) {
                     try {
                         const jsonObj = JSON.parse(raw);
@@ -1874,12 +2139,9 @@ Giải thích: Thực hiện phép nhân trước: 8 × 2 = 16, sau đó 12 + 16
                     }
                 }
 
-                if (parsedItems.length === 0 && /<\/?[a-z][\s\S]*>/i.test(raw)) {
-                    parsedItems = this.parseHTMLQuiz(raw);
-                }
-
                 if (parsedItems.length === 0) {
-                    parsedItems = this.parsePlainTextQuiz(raw);
+                    const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+                    parsedItems = this.parseLinesToQuestions(lines);
                 }
 
                 const validItems = parsedItems.filter(q => q.isValid);
@@ -1934,7 +2196,6 @@ Giải thích: Thực hiện phép nhân trước: 8 × 2 = 16, sau đó 12 + 16
                                     `;
                                 }).join('')}
                             </div>
-                            ${item.explanation ? `<div class="mt-1.5 text-[11px] text-slate-500 italic">Giải thích: ${this.escapeHtml(item.explanation)}</div>` : ''}
                         </div>
                     `;
                 }).join('');
@@ -1955,113 +2216,8 @@ Giải thích: Thực hiện phép nhân trước: 8 × 2 = 16, sau đó 12 + 16
                     correctIndex: cIdx,
                     explanation: String(item.explanation || item.explain || '').trim(),
                     isValid,
-                    errorMsg: isValid ? '' : `Dữ liệu JSON mục #${idx + 1} chưa đủ 4 đáp án hoặc thiếu đáp án đúng`
+                    errorMsg: isValid ? '' : `Dữ liệu JSON mục #${idx + 1} chưa đủ 4 đáp án`
                 };
-            },
-
-            parseHTMLQuiz(htmlString) {
-                const parser = new DOMParser();
-                const doc = parser.parseFromString(htmlString, 'text/html');
-
-                const scriptTags = Array.from(doc.querySelectorAll('script'));
-                for (const sc of scriptTags) {
-                    const txt = (sc.textContent || '').trim();
-                    if ((sc.type === 'application/json' || txt.startsWith('[') || txt.startsWith('{')) && txt.includes('"question"')) {
-                        try {
-                            const parsed = JSON.parse(txt);
-                            const arr = Array.isArray(parsed) ? parsed : (parsed.questions || []);
-                            if (arr.length > 0) {
-                                return arr.map((it, idx) => this._normalizeImportedQuestion(it, idx));
-                            }
-                        } catch (e) { /* Bỏ qua */ }
-                    }
-                }
-
-                doc.querySelectorAll('script, style, nav, header, footer, noscript, iframe').forEach(el => el.remove());
-
-                doc.querySelectorAll('[data-correct]').forEach(el => {
-                    const corr = (el.getAttribute('data-correct') || '').trim().toUpperCase();
-                    if (/^[A-D]$/.test(corr)) {
-                        const marker = doc.createElement('p');
-                        marker.textContent = `Đáp án: ${corr}`;
-                        el.appendChild(marker);
-                    }
-                });
-
-                const hasHighlightFormatting = (el) => {
-                    if (!el || el.nodeType !== 1) return false;
-                    const tag = el.tagName.toUpperCase();
-                    if (['B', 'STRONG', 'U', 'MARK', 'INS'].includes(tag)) return true;
-
-                    const dc = (el.getAttribute('data-correct') || '').trim().toLowerCase();
-                    if (dc === 'true' || dc === '1') return true;
-
-                    const style = (el.getAttribute('style') || '').toLowerCase();
-                    if (style) {
-                        if (/font-weight\s*:\s*(bold|[6-9]00)/i.test(style)) return true;
-                        if (/text-decoration\s*:[^;]*underline/i.test(style)) return true;
-                        const bgMatch = style.match(/background(?:-color)?\s*:\s*([^;]+)/i);
-                        if (bgMatch) {
-                            const bgVal = bgMatch[1].trim();
-                            if (!/^(transparent|none|inherit|initial|#fff|#ffffff|white|rgb\(\s*255\s*,\s*255\s*,\s*255\s*\))$/i.test(bgVal)) return true;
-                        }
-                        const colorMatch = style.match(/(?:^|;)\s*color\s*:\s*([^;]+)/i);
-                        if (colorMatch) {
-                            const val = colorMatch[1].trim();
-                            if (!/^(#000|#000000|#111|#1e293b|#0f172a|#333|black|inherit|initial|rgb\(\s*0\s*,\s*0\s*,\s*0\s*\))$/i.test(val)) return true;
-                        }
-                    }
-
-                    const colorAttr = (el.getAttribute('color') || '').trim();
-                    if (colorAttr && !/^(#000|#000000|black)$/i.test(colorAttr)) return true;
-
-                    const cls = (el.className && typeof el.className === 'string') ? el.className.toLowerCase() : '';
-                    if (/\b(correct|right|true|dap-an|dapan|highlight|active|text-red|text-green|text-emerald)\b/.test(cls)) return true;
-
-                    return false;
-                };
-
-                const lines = [];
-                const blockSelectors = 'p, div, li, tr, h1, h2, h3, h4, h5, h6';
-                const leafBlocks = Array.from(doc.body.querySelectorAll(blockSelectors)).filter(el => !el.querySelector(blockSelectors));
-                const nodesToProcess = leafBlocks.length > 0 ? leafBlocks : [doc.body];
-
-                nodesToProcess.forEach(block => {
-                    const htmlParts = block.innerHTML.split(/<br\s*\/?>/i);
-                    htmlParts.forEach(part => {
-                        const tempDiv = doc.createElement('div');
-                        tempDiv.innerHTML = part;
-                        const text = (tempDiv.textContent || '').replace(/\u00A0/g, ' ').replace(/\s+/g, ' ').trim();
-                        if (!text) return;
-
-                        let isHighlighted = hasHighlightFormatting(block);
-                        if (!isHighlighted) {
-                            const descendants = Array.from(tempDiv.querySelectorAll('*'));
-                            for (const child of descendants) {
-                                if (hasHighlightFormatting(child)) {
-                                    const childText = (child.textContent || '').trim();
-                                    if (childText.length > 2 || !/^[A-D][\.\)\:]?$/i.test(childText)) {
-                                        isHighlighted = true;
-                                        break;
-                                    }
-                                }
-                            }
-                        }
-
-                        if (isHighlighted && /^[\*\s]*[A-D][\.\)\:]\s+/i.test(text) && !text.startsWith('*')) {
-                            lines.push('*' + text);
-                        } else {
-                            lines.push(text);
-                        }
-                    });
-                });
-
-                return this.parseLinesToQuestions(lines);
-            },
-
-            parsePlainTextQuiz(rawText) {
-                const lines = rawText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-                return this.parseLinesToQuestions(lines);
             },
 
             parseLinesToQuestions(lines) {
@@ -2164,20 +2320,10 @@ Giải thích: Thực hiện phép nhân trước: 8 × 2 = 16, sau đó 12 + 16
                 const mode = document.getElementById('upload-mode-select').value;
                 const sub = this.subjects.find(s => s.id === subjectId);
 
-                if (!sub) {
-                    this.showToast('Không tìm thấy môn học đã chọn!', 'error');
-                    return;
-                }
-                if (this.parsedValidQuestions.length === 0) {
-                    this.showToast('Không có câu hỏi hợp lệ nào để lưu!', 'error');
-                    return;
-                }
+                if (!sub || this.parsedValidQuestions.length === 0) return;
 
-                if (mode === 'replace') {
-                    sub.questions = [...this.parsedValidQuestions];
-                } else {
-                    sub.questions.push(...this.parsedValidQuestions);
-                }
+                if (mode === 'replace') sub.questions = [...this.parsedValidQuestions];
+                else sub.questions.push(...this.parsedValidQuestions);
 
                 await this.saveSubjects();
                 this.closeModal('upload-modal');
@@ -2229,20 +2375,16 @@ Giải thích: Thực hiện phép nhân trước: 8 × 2 = 16, sau đó 12 + 16
     body { font-family: 'Segoe UI', Arial, sans-serif; line-height: 1.6; max-width: 860px; margin: 32px auto; padding: 0 20px; color: #1e293b; background: #f8fafc; }
     .header { background: #4f46e5; color: #fff; padding: 24px; border-radius: 16px; margin-bottom: 24px; }
     .header h1 { margin: 0 0 6px 0; font-size: 24px; }
-    .header p { margin: 0; opacity: 0.9; font-size: 14px; }
-    .question-block { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 18px 20px; margin-bottom: 16px; box-shadow: 0 1px 2px rgba(0,0,0,0.04); }
-    .q-title { margin-top: 0; font-size: 16px; color: #0f172a; }
+    .question-block { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 18px 20px; margin-bottom: 16px; }
     .options p { margin: 6px 0; padding: 6px 10px; border-radius: 8px; }
     .correct { background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; }
-    .explain { color: #64748b; font-size: 13px; margin-top: 10px !important; }
   </style>
 </head>
 <body>
   <div class="header">
     <h1>ĐỀ TRẮC NGHIỆM MÔN: ${this.escapeHtml(sub.name.toUpperCase())}</h1>
-    <p>${this.escapeHtml(sub.description || '')} • Tổng số: ${sub.questions.length} câu hỏi • Xuất từ QuizMaster VN</p>
+    <p>${this.escapeHtml(sub.description || '')} • Tổng số: ${sub.questions.length} câu hỏi</p>
   </div>
-
 ${questionsHtml}
 </body>
 </html>`;
@@ -2252,7 +2394,7 @@ ${questionsHtml}
                 this.showToast(`Đã xuất đề môn "${sub.name}" ra file HTML!`, 'success');
             },
 
-            /* ==================== QUẢN LÝ NGÂN HÀNG CÂU HỎI CỦA MÔN (ADMIN) ==================== */
+            /* ==================== QUẢN LÝ NGÂN HÀNG CÂU HỎI CỦA MÔN CHUẨN (ADMIN) ==================== */
             renderManageQuestions() {
                 if (!this.requireAdmin()) return;
 
@@ -2268,9 +2410,9 @@ ${questionsHtml}
                     ? `<div class="bg-white dark:bg-slate-900 border border-dashed border-slate-300 dark:border-slate-700 rounded-2xl p-12 text-center">
                             <i class="fa-regular fa-folder-open text-4xl text-slate-300 dark:text-slate-600 mb-3"></i>
                             <h3 class="font-bold text-slate-700 dark:text-slate-200">Môn học này chưa có câu hỏi nào</h3>
-                            <p class="text-xs text-slate-500 dark:text-slate-400 mt-1 mb-4">Hãy tải đề lên từ file (.HTML, .TXT...) hoặc thêm câu hỏi thủ công.</p>
+                            <p class="text-xs text-slate-500 dark:text-slate-400 mt-1 mb-4">Hãy nạp câu hỏi từ file (.TXT, .CSV, .JSON) hoặc thêm câu hỏi thủ công.</p>
                             <button type="button" data-action="open-upload" data-subject-id="${this.escapeHtml(sub.id)}" class="px-4 py-2 rounded-xl bg-primary-600 hover:bg-primary-700 text-white text-xs font-semibold inline-flex items-center gap-2">
-                                <i class="fa-solid fa-cloud-arrow-up"></i> Tải đề lên ngay
+                                <i class="fa-solid fa-cloud-arrow-up"></i> Nạp câu hỏi ngay
                             </button>
                        </div>`
                     : sub.questions.map((q, idx) => `
@@ -2324,7 +2466,7 @@ ${questionsHtml}
                                     <i class="fa-solid fa-plus"></i> Thêm câu hỏi
                                 </button>
                                 <button type="button" data-action="open-upload" data-subject-id="${this.escapeHtml(sub.id)}" class="px-3.5 py-2 rounded-xl bg-primary-600 hover:bg-primary-700 text-white text-xs font-semibold flex items-center gap-1.5">
-                                    <i class="fa-solid fa-cloud-arrow-up"></i> Tải đề lên
+                                    <i class="fa-solid fa-cloud-arrow-up"></i> Nạp câu hỏi
                                 </button>
                                 <button type="button" data-action="export-subject-html" data-subject-id="${this.escapeHtml(sub.id)}" ${sub.questions.length === 0 ? 'disabled' : ''} class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white text-xs font-semibold flex items-center gap-1.5">
                                     <i class="fa-solid fa-file-code"></i> Xuất HTML
@@ -2346,7 +2488,6 @@ ${questionsHtml}
 
             openQuestionModal(questionId) {
                 if (!this.requireAdmin()) return;
-
                 const sub = this.subjects.find(s => s.id === this.selectedSubjectId);
                 if (!sub) return;
 
@@ -2362,9 +2503,7 @@ ${questionsHtml}
                     idInput.value = q.id;
                     textInput.value = q.question;
                     expInput.value = q.explanation || '';
-                    for (let i = 0; i < 4; i++) {
-                        document.getElementById(`q-opt-${i}`).value = q.options[i] || '';
-                    }
+                    for (let i = 0; i < 4; i++) document.getElementById(`q-opt-${i}`).value = q.options[i] || '';
                     const radio = document.querySelector(`input[name="q-correct"][value="${q.correctIndex}"]`);
                     if (radio) radio.checked = true;
                 } else {
@@ -2372,9 +2511,7 @@ ${questionsHtml}
                     idInput.value = '';
                     textInput.value = '';
                     expInput.value = '';
-                    for (let i = 0; i < 4; i++) {
-                        document.getElementById(`q-opt-${i}`).value = '';
-                    }
+                    for (let i = 0; i < 4; i++) document.getElementById(`q-opt-${i}`).value = '';
                     const radio0 = document.querySelector('input[name="q-correct"][value="0"]');
                     if (radio0) radio0.checked = true;
                 }
@@ -2385,7 +2522,6 @@ ${questionsHtml}
             async saveQuestion(e) {
                 e.preventDefault();
                 if (!this.requireAdmin()) return;
-
                 const sub = this.subjects.find(s => s.id === this.selectedSubjectId);
                 if (!sub) return;
 
@@ -2408,16 +2544,10 @@ ${questionsHtml}
                         existing.options = options;
                         existing.correctIndex = correctIndex;
                         existing.explanation = explanation;
-                        this.showToast('Đã cập nhật câu hỏi lên Cloud.', 'success');
                     }
+                    this.showToast('Đã cập nhật câu hỏi lên Cloud.', 'success');
                 } else {
-                    sub.questions.push({
-                        id: 'q-' + Date.now(),
-                        question,
-                        options,
-                        correctIndex,
-                        explanation
-                    });
+                    sub.questions.push({ id: 'q-' + Date.now(), question, options, correctIndex, explanation });
                     this.showToast('Đã thêm câu hỏi mới lên Cloud.', 'success');
                 }
 
@@ -2452,7 +2582,7 @@ ${questionsHtml}
                 });
             },
 
-            /* ==================== THIẾT LẬP & LÀM BÀI TRẮC NGHIỆM ==================== */
+            /* ==================== THIẾT LẬP & LÀM BÀI TRẮC NGHIỆM (MÔN CHUẨN) ==================== */
             openQuizSetup(subjectId) {
                 const sub = this.subjects.find(s => s.id === subjectId);
                 if (!sub || sub.questions.length === 0) {
@@ -2470,9 +2600,7 @@ ${questionsHtml}
 
                 const minSelect = document.getElementById('setup-minutes');
                 const defTime = String(sub.defaultTime || 15);
-                if ([...minSelect.options].some(o => o.value === defTime)) {
-                    minSelect.value = defTime;
-                }
+                if ([...minSelect.options].some(o => o.value === defTime)) minSelect.value = defTime;
 
                 this.toggleTimerInput();
                 this.openModal('quiz-setup-modal');
@@ -2711,11 +2839,6 @@ ${questionsHtml}
                                 </h4>
                                 <div class="grid grid-cols-5 sm:grid-cols-8 lg:grid-cols-5 gap-2">
                                     ${navGridHtml}
-                                </div>
-                                <div class="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap gap-3 text-[11px] text-slate-500">
-                                    <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-primary-600 inline-block"></span> Đã chọn</span>
-                                    <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-slate-200 dark:bg-slate-700 inline-block"></span> Chưa làm</span>
-                                    <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-amber-400 inline-block"></span> Cắm cờ</span>
                                 </div>
                             </div>
                         </div>
@@ -2999,7 +3122,7 @@ ${questionsHtml}
                                 </div>
                             </div>
                             <p class="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-                                Bất kỳ người dùng nào truy cập link trang web của bạn đều có thể tự bấm tab <strong>Đăng ký thành viên</strong> để tạo tài khoản riêng (được cấp quyền <strong>MEMBER</strong> chỉ xem và làm bài thi, không thể chỉnh sửa đề). Để xem toàn bộ danh sách email/tài khoản đã đăng ký hoặc khóa/xóa tài khoản thành viên, bạn mở trực tiếp bảng điều khiển <strong>Authentication -> Users</strong> trên Firebase Console.
+                                Bất kỳ người dùng nào truy cập link trang web của bạn đều có thể tự bấm tab <strong>Đăng ký thành viên</strong> để tạo tài khoản riêng (được cấp quyền <strong>MEMBER</strong> chỉ xem và làm bài thi, không thể chỉnh sửa đề). Để xem toàn bộ danh sách tài khoản đã đăng ký hoặc khóa/xóa tài khoản thành viên, bạn mở trực tiếp bảng điều khiển <strong>Authentication -> Users</strong> trên Firebase Console.
                             </p>
                             <div class="pt-2">
                                 <a href="https://console.firebase.google.com/project/inderx-a5c48/authentication/users" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-primary-600 hover:bg-primary-700 text-white text-xs sm:text-sm font-semibold shadow-sm transition-all">
@@ -3041,9 +3164,7 @@ ${questionsHtml}
                 reader.onload = async (ev) => {
                     try {
                         const data = JSON.parse(ev.target.result);
-                        if (!Array.isArray(data.subjects)) {
-                            throw new Error('Cấu trúc file sao lưu không hợp lệ.');
-                        }
+                        if (!Array.isArray(data.subjects)) throw new Error('Cấu trúc file sao lưu không hợp lệ.');
                         this.subjects = data.subjects;
                         await this.saveSubjects();
                         this.closeModal('backup-modal');
